@@ -165,5 +165,55 @@
     *   **Serpentine 8×8 LED Grid (`LedGrid_StatusStrip.kicad_sch`):** Updated to `5.0×5.0mm` `5050` footprint (`LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm`) and drawn in serpentine order (even rows Right-to-Left, odd rows Left-to-Right) with `(R#,C#)` labels matching `LedProgressGrid::get_pixel_index`.
 2.  **Next:** Review the updated schematic in KiCad, import footprints into `FarkleScorekeeper.kicad_pcb` (`Update PCB from Schematic`), and arrange the front-panel component placement.
 
+---
+
+## Session 6: 2026-11-08, Custom Footprints, Wide 3-Zone Front Panel Layout & `8×10` LED Grid Upgrade
+
+**Participants:** Guillermo, Antigravity (AI).
+
+**Context:** Built and verified all custom footprints from physical module reference photos/drawings (`hardware/custom-footprint-references/`), arranged the two-sided PCB layout (`FarkleScorekeeper.kicad_pcb`), and upgraded the score progress LED matrix from `8×8` (`64` LEDs) to **`8×10` (`80` LEDs)**.
+
+**Decisions & Completed Work:**
+1.  **Custom Footprints Verified Against Physical Reference Photos (`hardware/kicad/CustomKiCadLibrary.pretty/`):**
+    *   `Max2719Big.kicad_mod` (`AtRiskScore1` — `81.28×25.40mm`, `71.12mm` header spacing).
+    *   `Max2719Small.kicad_mod` (`Banked1`, `Opposition1` — `71.12×20.32mm`, `60.96mm` header spacing).
+    *   `TextDisplay_ST7789_8Pin.kicad_mod` (`TD1` — `32.0×43.72mm` body, `27.72×27.72mm` active screen, 8-pin top header).
+    *   `MemoryCard_Adapter_6Pin.kicad_mod` (`MC_A1` — `42.0×24.0mm` Catalex 5V microSD adapter, top-to-bottom pin order `GND=6, VCC=5, MISO=4, MOSI=3, SCK=2, CS=1`).
+    *   `DFPlayer_Mini_DIP16.kicad_mod` (`U_MP3` — `20.5×20.5mm`, `15.24mm` row spacing, microSD slot marked between Pins 8 and 9).
+2.  **Wide, Low-Profile 3-Zone Front Panel Layout (`FarkleScorekeeper.kicad_pcb`):**
+    *   **Left Zone (Displays & Display Controls):** `Banked1` and `Opposition1` stacked vertically on the left (`X = 22.0`), with `TD1` (`TextDisplay`) placed immediately to their right (`X = 103.72`) so the Current Player's name aligns horizontally with `Banked1` and the Opposition's name aligns horizontally with `Opposition1`. `AtRiskScore1` sits centered above the `Banked1 + TD1` pair (`X = 36.0, Y = 49.0`). `RotaryEncoder1` sits directly beneath `TD1` (`X = 103.39, Y = 128.5`), and `SW2` (the display mode switch) sits immediately to the left of `RotaryEncoder1` (`X = 78.0, Y = 131.0`). Power entry/protection (`J_PWR1`, `J_SW1`, `U_EFUSE1`, `U_LDO1`, `C1`) is tucked into the bottom-left corner beneath `Opposition1`.
+    *   **Center Zone (`1×8` Farkle Warning Strip + `8×10` Progress Grid):** `1×8` Farkle Warning Strip (`LED81`–`LED88`) at `X = 140.0` and `8×10` Progress Grid (`LED1`–`LED80`) at `X = 156.0..264.0, Y = 55.0..139.0` (`12mm` pitch), with the Arduino Uno R4 WiFi (`J1`–`J4`) mounted on the back underneath the center of the grid.
+    *   **Right Zone (`3-Wide × 2-Tall` Control Panel & Audio/Storage):** Top row (`Y = 85.0`, left to right): `+50`, `+100`, `+500` (with Schottky diodes `D1`–`D7` directly above their respective buttons at `Y = 76.0`). Bottom row (`Y = 109.0`, left to right): `CLEAR1`, `FARKLE1`, `BANK1`. Level shifters (`U_LVL1`, `U_BUF1`) and `U_MP3` sit above the buttons; `MC_A1`, `J_SPK1`, and `SW_MUTE1` sit below the buttons.
+    *   **Back-Side (`B.Cu`) Components Flipped:** `MC_A1`, `U_MP3`, `J_PWR1`, `J_SW1`, `J_SPK1`, `C1`, and `C_MP3_BULK1` are flipped to `B.Cu` so their sockets/terminals sit on the rear of the board while SMD parts remain on `F.Cu` for single-sided JLCPCB pick-and-place.
+3.  **Progress LED Matrix Upgraded from `8×8` (`64` LEDs) to `8×10` (`80` LEDs) (`LedGrid_StatusStrip.kicad_sch`, `FarkleScorekeeper.kicad_pcb`, `bom.csv`):**
+    *   **Why:** When originally prototyping on a breadboard, Guillermo settled for an `8×8` matrix because pre-assembled NeoPixel boards only came in `8×8`. With a custom PCB where individual `WS2812B` LEDs are pick-and-placed, an **`8×10` grid (8 player rows × 10 progress LEDs per player)** allows a standard **10,000-point** Farkle game to divide into clean **1,000-point increments per LED column**.
+    *   **Total `WS2812B` Count:** `80` progress grid LEDs (`LED1`–`LED80`, `R0..R7 × C0..C9`) + `8` Farkle warning strip LEDs (`LED81`–`LED88`, `Strip 0..7`) = **`88` `WS2812B` LEDs** (`C2843785` in `bom.csv`).
+    *   **⚠️ Note on Firmware & Software Design Docs:** This hardware upgrade intentionally creates a temporary inconsistency with the C++ firmware (`LedProgressGrid` / `GRID_LENGTH = 8`) and software design docs (`design/COMPONENT_LIBRARIES.md`, etc.). **We will update the C++ code and software design documentation to `8×10` at a later date.**
+
+---
+
+## Session 7: 2026-11-15, PCB Manufacturing Review, Bourns `PEC11R` Footprint, DRC Restoration & `LM66100DCKR` Back-Feed Guard
+
+**Participants:** Guillermo, Antigravity (AI).
+
+**Context:** Conducted pre-order hardware review of `hardware/kicad/FarkleScorekeeper/` against component datasheets (`PEC11R.pdf`, `100DP1T1B1M2QEH.pdf`, `ABX00087-schematics.pdf`, `tps2595.pdf`, `lm66100.pdf`), verified `MC_A1` upside-down socket orientation, restored KiCad manufacturing DRC rules, implemented hardware fixes, rebuilt PCB zones, and ran native KiCad 10.0.5 CLI verification (`kicad-cli sch erc` and `kicad-cli pcb drc --refill-zones --schematic-parity`).
+
+**Decisions & Completed Work:**
+1.  **`RotaryEncoder1` Updated to Exact Bourns `PEC11R-4220F-S0024` Custom Footprint:**
+    *   Created `CustomKiCadLibrary.pretty/RotaryEncoder_Bourns_PEC11R-4xxxF-Sxxxx.kicad_mod` from Bourns `PEC11R.pdf` p. 2 (`PEC11R-4xxxF-Sxxxx`): updated mounting tab pitch from `11.2 mm` (Alps `EC11E`) to **`13.2 mm`** (`Y = -4.1 mm` and `+9.1 mm` relative to pin `A`), oval slot drills to **`2.7×1.9 mm`** (`3.7×2.9 mm` pads), pin drills to **`1.05 mm`**, and `F.Fab`/`F.SilkS`/`F.CrtYd` outlines (`13.4×12.5 mm` body, `7.5 mm + 7.0 mm` pin offsets).
+    *   Updated `FarkleScoreekeper_Stuff.kicad_sym` (`RotaryEncoder`), `FarkleScorekeeper.kicad_sch`, `FarkleScorekeeper.kicad_pcb` (`RotaryEncoder1`), and `bom.csv` row `24` (`PEC11R-4220F-S0024`, 24-detent).
+2.  **Manufacturing DRC Rules Restored (`FarkleScorekeeper.kicad_pro`):**
+    *   Restored `board.design_settings.rules` from permissive routing overrides (`0.0 / 0.075 / 0.05 mm`) to manufacturing-safe JLCPCB 2-layer constraints: `min_clearance = 0.15 mm`, `min_copper_edge_clearance = 0.50 mm`, `min_hole_clearance = 0.25 mm`, `min_hole_to_hole = 0.50 mm`, `min_via_annular_width = 0.15 mm`, `min_via_diameter = 0.60 mm`; kept `min_silk_clearance = 0.0 mm` (KiCad default so KiCad's stock `LED_WS2812B` footprint does not emit `128` internal silk-clearance false alarms while `silk_over_copper` remains an error); updated `Default` netclass `via_drill` from `0.4 mm` to **`0.3 mm`** (`0.15 mm` annular width).
+3.  **Added Uno R4 WiFi Back-Feed Guard `U_UNO1` (`TI LM66100DCKR`, Finding F8):**
+    *   Verified from `ABX00087-schematics.pdf` (`D2` `PMEG6020AELRX` connects USB-C `VBUS` directly toward `J1.5` `5V`) and `tps2595.pdf` (`TPS259530` has a single pass FET with an intrinsic `OUT→IN` body diode and no reverse blocking) that connecting USB-C to the Uno while external `+5V` is off back-feeds PC USB power onto the scoreboard rails.
+    *   Selected **`LM66100DCKR`** Ideal Diode (`SOT-363_SC-70-6`, `LCSC C2869734`, `79 mΩ` typ = `~15–20 mV` drop vs `~0.35–0.42 V` for `B5819W`) so Uno `VCC` remains near `4.98 V` and non-5V-tolerant `RA4M1` pins (`D0/RX`, `D12/MISO`) driven by `5V` `U_BUF1` (`74AHCT244` / `SN74HCT244`) stay within `VCC + 0.30 V`.
+    *   Added `LM66100` symbol (`FarkleScoreekeper_Stuff.kicad_sym`), placed `U_UNO1` in `FarkleScorekeeper.kicad_sch` (`VIN=+5V`, `VOUT=/+5V_UNO` → `J1.5`, `~CE=/+5V_UNO` per Figure 13 Always-ON RCB, `GND=GND`, `ST=GND`, `N/C=no_connect`), placed and routed `U_UNO1` on `F.Cu` at `(149.2, 94.4)` in `FarkleScorekeeper.kicad_pcb` (with `Reference` silkscreen clear of `C_MCU1` at relative `(0.7, -3.1)` and `0.15 mm` stroke), refilled all PCB zones, and added `C2869734` to `bom.csv`. *(Bench caveat: `74AHCT244` / `SN74HCT244DWR` lacks `Ioff`, so Uno GPIOs left HIGH during USB-only debugging can still leak ~mA into an unpowered `+5V` rail via input clamp/ESD diodes.)*
+4.  **Pre-Order Layout, Routing, BOM & Verification Completed (`0` ERC / `0` DRC Violations):**
+    *   **Fixed `SW2` drill & pad size:** Updated `CustomKiCadLibrary.pretty/SW_Toggle_DPDT_PC_Pin_E-Switch_100DP1.kicad_mod` and `SW2` in `FarkleScorekeeper.kicad_pcb` to **`Ø1.85 mm`** drills, **`2.85 mm`** pads, and **`4.83 × 4.70 mm`** pin spacing.
+    *   **Bulk-fixed `120` legacy vias & drop-in BOM/schematic swaps:** Converted all `120` `0.6 / 0.4 mm` vias to `0.6 / 0.3 mm` (`0.150 mm` annular ring, auto-clearing the `hole_to_hole` via error), bumped `U_EFUSE1` refdes stroke `0.12 → 0.15 mm`, and updated BOM/schematic/PCB parts: `U_EFUSE1` → `TPS259531DSGR` (`C2155674`, auto-retry), `R_ILIM1` → `910R` (`C23264`, `~2.24 A`), `C_DVDT1` → `22nF` (`C21122`), `C_A2`/`C_D5`/`C_D6` → `10nF` (`C57112`), `U_BUF1` → `SN74AHCT244DWR` (`C2675568`), and `D_TVS1` → `C111248` (replaced invalid `C129528` after live LCSC stock check).
+    *   **Cleared all `6` NPTH `hole_clearance` errors & upgraded `U_EFUSE1` copper/thermal layout:** Rerouted tracks clear of `Banked1`, `AtRiskScore1`, and `MH3`; moved `C_IN1` next to `U_EFUSE1` (`(36, 130)`); added thermal `GND` vias at pad 9; widened `U_EFUSE1` `OUT` exit (`0.6–0.8 mm`) and `Net-(U_MP3-VCC)` (`0.6 mm`).
+    *   **Safety, decoupling, ground return & DFM polish:** Moved `R_EN1` (`10k`) before `J_SW1` in schematic and PCB so off-board switch wires cannot short unfused `/VCC_RAW`; added `C_SD1` (`100nF`, `C14663`, Qty `32 → 33`) next to `MC_A1`; opened `2.0 mm` and `2.3 mm` ground channels through the top `B.Cu` corridor with `24` `GND` stitching vias; placed 3 asymmetrical `F.Cu` fiducials (`FID1`–`FID3`, `Fiducial_1mm_Mask2mm`); added user-facing silkscreen (`+5V`/`GND` at `J_PWR1`, `PWR SW`, `SPK`, `ON`/`OFF` at `SW_MUTE1`, `Farkle Scoreboard v1.0`).
+    *   **Final KiCad 10.0.5 CLI verification:** `kicad-cli sch erc` = **`0` violations**; `kicad-cli pcb drc --refill-zones --schematic-parity` = **`0` errors, `0` warnings, `0` unconnected items** (only the 3 expected board-only fiducials `FID1`–`FID3` in parity). Ready for JLCPCB Gerber/Drill/CPL export & 3D/SMT preview check.
+
 
 

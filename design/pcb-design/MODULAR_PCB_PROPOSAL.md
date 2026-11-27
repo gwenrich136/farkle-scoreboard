@@ -1,13 +1,14 @@
 > **Scope:** Proposed set of custom PCBs, the off-the-shelf modules they host, the board-to-board interconnect, the power architecture, the certification strategy (certified PSU + pre-certified radio), and the enclosure interface for the Farkle Scoreboard.
-> **Status:** **ADOPTED (SINGLE-BOARD VARIANT, SESSION 5)** - All open questions Q1–Q10 answered by Guillermo on 2026-11-01 (see §11 and `SESSION_LOG.md` Session 5). Guillermo selected the **Single Unified Main PCB** architecture (Option 1 in §10) with 72 onboard SMD `WS2812B` LEDs (in a KiCad hierarchical sheet), reusing the Uno R4 WiFi, 3× MAX7219 5-digit modules, 8-pin CS-capable ST7789 LCD, 5V microSD adapter, and DFPlayer Mini, while keeping the active protection/level-shifting ICs (`TPS2595` eFuse, `AP2112K-3.3` + `74LVC245A` LCD shifter, and `74AHCT244` 5V buffer).
+> **Status:** **ADOPTED (SINGLE-BOARD VARIANT, SESSIONS 5–6)** - All open questions Q1–Q10 answered by Guillermo on 2026-11-01 (see §11 and `SESSION_LOG.md` Sessions 5–6). Guillermo selected the **Single Unified Main PCB** architecture (Option 1 in §10), and in Session 6 upgraded the progress LED matrix from `8×8` (`64` LEDs) to **`8×10` (`80` LEDs: 8 players × 10 progress lights per player, plus 8 Farkle Warning Strip LEDs = 88 total onboard SMD `WS2812B` LEDs)** so that a standard 10,000-point Farkle game divides cleanly into **1,000 points per LED column** (whereas the original breadboard prototype settled for `8×8` only because off-the-shelf pre-assembled NeoPixel matrices came in `8×8`).
+> **⚠️ Firmware & Software Design Doc Follow-Up Note:** Upgrading the hardware progress grid from `8×8` to `8×10` intentionally introduces a temporary mismatch with the C++ firmware (`LedProgressGrid` / `GRID_LENGTH = 8`) and software design docs (`design/COMPONENT_LIBRARIES.md`, etc.). **Firmware and software design documentation will be updated to `8×10` at a later date.**
 
 # Modular & Unified PCB Architecture Proposal
 
 ## 0. TL;DR
 
-*   **Session 5 Decision (Unified Main PCB):** Rather than splitting into 3 separate boards connected by cables, the build consolidates onto **one Single Unified Main PCB** mounted behind the front panel:
-    *   **Front side:** 72 SMD `WS2812B` LEDs (64 in the 8x8 grid + 8 in the status strip, captured in a KiCad hierarchical sub-sheet), 6 PCB-mounted tactile buttons, PCB-mounted rotary encoder + latching switch, 8-pin ST7789 LCD header (`TD1`, with `CS`), and chain headers for the 3× off-the-shelf 5-digit MAX7219 score modules.
-    *   **Back side:** Plug-in headers for the **Arduino Uno R4 WiFi**, **5V microSD adapter (`MC_A1`)**, and **DFPlayer Mini (`MP3-TF-16P`)**, plus SMD protection and level-shifting circuitry (`TPS2595` eFuse, `AP2112K-3.3` + `74LVC245A` LCD 3.3V shifter, `74AHCT244` 5V buffer, `1kΩ/2kΩ` DFPlayer RX divider, and 7 steering diodes).
+*   **Session 5–6 Decision (Unified Main PCB with `8×10` Score Progress Grid):** Rather than splitting into 3 separate boards connected by cables, the build consolidates onto **one Single Unified Main PCB** mounted behind the front panel:
+    *   **Front side:** **88 SMD `WS2812B` LEDs** (**80 in the `8×10` player progress grid** — 8 players × 10 progress lights per player for clean 1,000-point increments up to 10,000 — plus **8 in the Farkle status strip**, captured in the KiCad hierarchical sub-sheet `LedGrid_StatusStrip.kicad_sch`), 6 PCB-mounted tactile buttons in a wide `3×2` control panel, PCB-mounted rotary encoder + latching switch, 8-pin ST7789 LCD header (`TD1`, with `CS`) horizontally aligned alongside the `Banked1` and `Opposition1` displays, and chain headers for the 3× off-the-shelf 5-digit MAX7219 score modules. *(Note: C++ firmware and software design docs still reference `8×8` and will be updated at a later date.)*
+    *   **Back side:** Plug-in headers for the **Arduino Uno R4 WiFi**, **5V microSD adapter (`MC_A1`)**, and **DFPlayer Mini (`MP3-TF-16P`)**, plus SMD protection and level-shifting circuitry (`TPS2595` eFuse, `LM66100DCKR` Uno 5V back-feed ideal diode, `AP2112K-3.3` + `74LVC245A` LCD 3.3V shifter, `74AHCT244` 5V buffer, `1kΩ/2kΩ` DFPlayer RX divider, and 7 steering diodes).
     *   **Panel connections:** 2-pin USB-C power entry (`J_PWR`), 2-pin power rocker switch (`J_SW`), DPDT audio mute switch (`SW_MUTE`), and 2-pin speaker header (`J_SPK`).
 *   *(Historical Session 1–4 Modular Proposal preserved below for reference: three custom boards `PWR`, `CORE-A`, and `PAD`.)*
 *   **Phase A** keeps the Uno R4 WiFi and **today's pin map**, so firmware is unchanged.
@@ -102,7 +103,7 @@ The R4 plugs into CORE-A through standard Uno headers. CORE-A does all the elect
 | **5V bus buffer** | One **74AHCT244** (8 channels, TTL-threshold inputs) @5V: MOSI/SCK/CS(D10) → J2 with 33 Ω series; A0 → J4 and A1 → J5 with 330 Ω series at the connector; **DFPlayer TX → D0** so the 3.3 V UART reply is a clean 5 V at the RA4M1 (whose CMOS V_IH is 0.8×VCC = 4.0 V; a bare 3.3 V signal is below spec). Six of eight channels used; two spare. TTL thresholds mean the same part accepts 3.3 V input in Phase B unchanged. (R2, R10) | F10, Phase-B ready |
 | **Gamepad input** | Per J6 line, in this order from the connector inward: TVS to GND at the connector pin (two 4-channel arrays, e.g. TPD4E05U06), **10 kΩ pull-up to 5V at the connector node**, then **1 kΩ series toward the MCU pin**, then **10 nF to GND at the MCU side**. The order matters (R3): with the pull-up on the MCU side of the series resistor, a pressed line only reaches ≈0.73 V (Schottky Vf + the 1k/10k divider) against the RA4M1's V_IL of 1.0 V; with it at the connector node the pressed line sits at the diode's 0.3 V. | Noise, ESD |
 | **Audio** | DFPlayer in a socket. R4 TX (D1) → DFPlayer RX through a **1 kΩ / 2 kΩ divider to 3.3 V** instead of the bare 1 kΩ series resistor, which relies on the module's input clamp (R10). DFPlayer TX → D0 via the '244 above. BTL outputs to J7. | – |
-| **Back-feed guard** | Verify the R4 WiFi USB/5V-pin power path from the Arduino schematic (F8). Bench check: with the R4 unpowered, DMM in diode mode between the USB VBUS pin and the 5V header pin; a drop one way and open the other means a series diode and the PC port is safe. If it reads near 0 Ω, add an ideal-diode (or Schottky) stage on CORE so the PC USB port and PWR can't back-feed each other while programming. | F8 |
+| **Back-feed guard** | **Verified & Fixed (Session 7):** Confirmed on `ABX00087-schematics.pdf` (`D2` `PMEG6020AELRX` feeds USB `VBUS` directly to the Uno `5V` header) and `tps2595.pdf` (`TPS259530` internal body diode conducts `OUT→IN`). Added **`U_UNO1` (`TI LM66100DCKR` Ideal Diode, `LCSC C2869734`, `~CE = VOUT`)** between `+5V` and `J1.5` (`+5V_UNO`), dropping only ~15–20 mV while blocking reverse current to 0.2 µA. *(Note: `74AHCT244` lacks `Ioff`, so Uno GPIOs left HIGH during USB-only debugging can still weakly phantom-feed `+5V` via ESD clamps.)* | F8 |
 | **A4/A5 caveat** | A4/A5 are also `Wire`'s SDA/SCL on the Uno R4. Any library that calls `Wire.begin()` (RTC, sensor, the Qwiic port is on `Wire1`, so it's safe) hijacks LCD CS/DC. Guard in firmware: no `Wire` on Phase A hardware (R8). | – |
 
 ### 4.3 SEG: Score Display (×3, identical)
@@ -273,7 +274,7 @@ A Farkle game runs about 30–60 min, so a 10,000 mAh bank covers an evening. Ke
 
 ## 10. Selected Architecture: Single Unified Main PCB (vs. Modular)
 
-One large front-panel PCB with all displays, 72 SMD LEDs, and buttons on the front, and the compute/storage/audio modules plugged into headers on the back.
+One large front-panel PCB with all displays, 88 SMD LEDs (`8×10` progress grid + `1×8` Farkle strip), and buttons on the front, and the compute/storage/audio modules plugged into headers on the back.
 
 | | Single board (Selected in Session 5) | Modular (Sessions 1–4 proposal) |
 |:--|:--|:--|
@@ -288,27 +289,28 @@ One large front-panel PCB with all displays, 72 SMD LEDs, and buttons on the fro
 
 ### 10.1 Unified Main PCB Complete Schematic & Component Reference (`hardware/kicad/FarkleScorekeeper/`)
 
-The complete schematic is captured in `hardware/kicad/FarkleScorekeeper/FarkleScorekeeper.kicad_sch` (main sheet) and `hardware/kicad/FarkleScorekeeper/LedGrid_StatusStrip.kicad_sch` (hierarchical sub-sheet), verified to **0 ERC errors and 0 warnings** in KiCad 10.
+The complete schematic is captured in `hardware/kicad/FarkleScorekeeper/FarkleScorekeeper.kicad_sch` (main sheet) and `hardware/kicad/FarkleScorekeeper/LedGrid_StatusStrip.kicad_sch` (hierarchical sub-sheet), verified in KiCad 10.0.5 (`kicad-cli sch erc` **0 errors, 0 warnings**; `kicad-cli pcb drc --refill-zones --schematic-parity` **0 schematic parity issues, 0 unconnected items, 0 clearance errors** after Session 7's `U_UNO1` / `PEC11R` additions and zone rebuild, with `127` pre-existing manufacturing DRC violations tracked in `SESSION_LOG.md` Session 7).
 
 #### 1. Compute & Storage (`FarkleScorekeeper.kicad_sch`)
 | Ref | Part / Value | Role & Pin / Net Wiring |
-|:--|:---|:--|
-| **`J1`–`J4`** | Arduino Uno R4 WiFi Headers | **`J1` (Power):** `+5V`, `+3V3`, `GND` (`Pin 6`, `Pin 7`).<br>**`J2` (Analog):** `A0` (LED Grid), `A1` (Status Strip), `A2` (Button Bus Bit 0), `A3` (Latching Switch), `SDA/A4` (LCD CS), `SCL/A5` (LCD DC).<br>**`J3` (Digital High):** `8` (LCD BLK), `*9` (SD CS), `*10` (MAX7219 CS), `*11` (SPI MOSI), `12` (SPI MISO), `13` (SPI SCK), `GND`.<br>**`J4` (Digital Low):** `RX/0` (MP3 TX), `TX/1` (MP3 RX), `2`/`*3` (Encoder A/B), `4` (Encoder Push/Select), `*5` (Button Bus Bit 2), `*6` (Button Bus Bit 1), `7` (LCD RES). |
+|:--|:--|:--|
+| **`J1`–`J4`** | Arduino Uno R4 WiFi Headers | **`J1` (Power):** `+5V_UNO` (Pin 5, protected via `U_UNO1` from `+5V`), `+3V3`, `GND` (`Pin 6`, `Pin 7`).<br>**`J2` (Analog):** `A0` (LED Grid), `A1` (Status Strip), `A2` (Button Bus Bit 0), `A3` (Latching Switch), `SDA/A4` (LCD CS), `SCL/A5` (LCD DC).<br>**`J3` (Digital High):** `8` (LCD BLK), `*9` (SD CS), `*10` (MAX7219 CS), `*11` (SPI MOSI), `12` (SPI MISO), `13` (SPI SCK), `GND`.<br>**`J4` (Digital Low):** `RX/0` (MP3 TX), `TX/1` (MP3 RX), `2`/`*3` (Encoder A/B), `4` (Encoder Push/Select), `*5` (Button Bus Bit 2), `*6` (Button Bus Bit 1), `7` (LCD RES). |
 | **`MC_A1`** | `MemoryCard_Adapter` (5V-native microSD) | `VCC` → `+5V`, `GND` → `GND`, `CS` → `*9`, `MOSI` → `*11`, `MISO` → `12`, `SCK` → `13`. |
 
 #### 2. Power Entry, Protection & Decoupling (`FarkleScorekeeper.kicad_sch`)
 | Ref | Part / Value | Role & Pin / Net Wiring |
-|:--|:---|:--|
+|:--|:--|:--|
 | **`J_PWR`** | `Conn_01x02` (`USB_C_5V_IN`) | 2-pin 5.08mm PCB screw terminal block (`TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal`) for raw wires from the USB-C breakout / docked power bank (`VBUS_IN`, `GND`). |
 | **`J_SW`** | `Conn_01x02` (`PWR_SWITCH`) | 2-pin 5.08mm PCB screw terminal block to the panel-mounted SPST power rocker switch ([ProtoSupplies Miniature Rocker Switch SPST](https://protosupplies.com/product/miniature-rocker-switch-spst/)); switches the low-current (µA) eFuse `EN` line. |
 | **`D_TVS1`** | `SMBJ5.0A` (`D_SMB`) | Unidirectional 5V TVS protection diode across `VBUS_IN` and `GND` for ESD / hot-plug spikes. |
-| **`U_EFUSE1`** | `TPS2595` eFuse (`WSON-8 2x2mm`) | `VIN` ← `VBUS_IN`, `VOUT` → `+5V` rail, `GND` → `GND`, `FLT` → unconnected (no-connect). |
-| **`C_IN1`** | `100nF` | Input decoupling capacitor on `VBUS_IN` next to `U_EFUSE1`. |
-| **`R_EN1`, `R_EN2`** | `10kΩ`, `100kΩ` | `R_EN1` pulls `J_SW` Pin 1 to `VBUS_IN`; `R_EN2` pulls `U_EFUSE1` `EN` (`J_SW` Pin 2) to `GND` (defaults OFF when switch is open). |
-| **`R_ILIM1`** | `22kΩ` | Programs `U_EFUSE1` over-current limit (`ILIM` to `GND`) to ~2.2A–2.5A. |
-| **`C_DVDT1`** | `10nF` | Programs `U_EFUSE1` soft-start ramp time (`DVDT` to `GND`, ≥6 ms) to prevent `1000µF` inrush trips. |
+| **`U_EFUSE1`** | `TPS259531DSGR` eFuse (`Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm`, `LCSC C2155674`) | Auto-retry variant: `IN` (Pins 3, 4) ← `/VCC_RAW`, `OUT` (Pin 5) → `+5V`, `GND` & exposed `PAD` (Pins 8, 9) → `GND`, `FLT` (Pin 6) → unconnected (no-connect). |
+| **`U_UNO1`** | `LM66100DCKR` Ideal Diode (`Package_TO_SOT_SMD:SOT-363_SC-70-6`, `LCSC C2869734`) | Uno 5V back-feed guard (Finding F8): `VIN` (Pin 1) ← `+5V`, `VOUT` (Pin 6) & `~CE` (Pin 3) → `+5V_UNO` (`J1.5`, Always-ON RCB per Fig. 13), `GND` (Pin 2) & `ST` (Pin 5) → `GND`, `N/C` (Pin 4) → no-connect. (`79 mΩ` typ = `~15–20 mV` drop; `0.2 µA` reverse leakage). |
+| **`C_IN1`** | `100nF` | Input decoupling capacitor on `/VCC_RAW` next to `U_EFUSE1`. |
+| **`R_EN1`, `R_EN2`** | `10kΩ`, `100kΩ` | `R_EN1` pulls `/EFUSE_EN_SW` (`J_SW` Pin 2) to `U_EFUSE1` `EN`; `R_EN2` pulls `U_EFUSE1` `EN` to `GND` (defaults OFF when switch is open). |
+| **`R_ILIM1`** | `910Ω` | Programs `U_EFUSE1` over-current limit (Pin 7 `ILIM` to `GND`) to ~2.24 A (`2000 / 910 + 0.04`), protecting a 2.4 A USB-A bank as well as 3 A USB-C PD sources. |
+| **`C_DVDT1`** | `22nF` | Programs `U_EFUSE1` soft-start ramp time (Pin 1 `DVDT` to `GND`, ~2.6 ms / `1.91 V/ms`). |
 | **`C1`** | `1000µF` Electrolytic | Main bulk reservoir capacitor across `+5V` and `GND` for LED current transients. |
-| **`C2`, `C3`** | `100nF` Ceramic | Local high-frequency decoupling capacitors across `+5V`/`GND` and on `A2`/`GND` (Issue #80 filter). |
+| **`C2`, `C_A2`, `C_D5`, `C_D6`** | `100nF` (`C2`), `10nF` (`C_A2`, `C_D5`, `C_D6`) | Local high-frequency decoupling across `+5V`/`GND` (`C2`) and 10nF button-bus noise filters on `A2`, `*5`, `*6` (Issue #80 filter, sized for fast chord release). |
 
 #### 3. 3.3V LCD Level-Shifter & TextDisplay (`FarkleScorekeeper.kicad_sch`)
 | Ref | Part / Value | Role & Pin / Net Wiring |
@@ -331,15 +333,15 @@ The complete schematic is captured in `hardware/kicad/FarkleScorekeeper/FarkleSc
 |:--|:---|:--|
 | **`U_MP3`** | `MP3-TF-16P` (DFPlayer Mini) | Powered by filtered `+5V_AUDIO` and `GND` (both pins 7 and 10). `RX` ← `MP3_RX_3V3`, `TX` → `MP3_TX_3V3`, `SPK_1`/`SPK_2` → `SW_MUTE`. |
 | **`R_RX1`, `R_RX2`** | `1kΩ`, `2kΩ` | Voltage divider stepping Arduino 5V `TX/1` down to 3.3V (`MP3_RX_3V3`) for `U_MP3` Pin 2 (`RX`). |
-| **`FB1`** | `600R@100MHz` Ferrite Bead | Isolates `+5V_AUDIO` from `+5V` LED switching noise (Finding F11). |
+| **`FB1`** | `60R@100MHz` Ferrite Bead (`BLM21PG600SN1D`) | Isolates `+5V_AUDIO` from `+5V` LED switching noise (Finding F11). |
 | **`C_MP3_BULK`, `C_MP3_DEC`** | `100µF`, `100nF` | Local power filtering on `+5V_AUDIO` right at `U_MP3`. |
 | **`SW_MUTE`** | `SW_DPDT_x2` (`E-Switch EG2219`) | Right-angle PCB-mount DPDT slide switch (`Button_Switch_THT:SW_E-Switch_EG2219_DPDT_Angled`) placed at the board edge, disconnecting both `SPK_1` and `SPK_2` differential speaker lines. |
 | **`J_SPK`** | `Conn_01x02` (`SPEAKER_8R`) | 2-pin 5.08mm PCB screw terminal block (`TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal`) for the raw 8Ω 0.5W speaker wires after `SW_MUTE`. |
 
 #### 6. Control Pad: Buttons, Steering Diodes & Rotary Encoder (`FarkleScorekeeper.kicad_sch`)
 | Ref | Part / Value | Role & Pin / Net Wiring |
-|:--|:---|:--|
-| **`RotaryEncoder`** | Bare `EC11` Encoder (`Alps EC11E` / `Bourns PEC11R`) | Direct PCB-mount 20-detent rotary encoder with push switch (`RotaryEncoder_Alps_EC11E-Switch_Vertical_H20mm`). `A` → `2`, `B` → `*3`, `S1` (push button) → `4`, `C`, `S2` & `MP` (shield) → `GND`. |
+|:--|:--|:--|
+| **`RotaryEncoder`** | Bare `EC11` Encoder (`Bourns PEC11R-4220F-S0024`) | Direct PCB-mount 24-detent rotary encoder with push switch (`CustomKiCadLibrary:RotaryEncoder_Bourns_PEC11R-4xxxF-Sxxxx`, `13.2mm` mounting slots, `2.7×1.9mm` oval drills, `1.05mm` pin drills). `A` → `2`, `B` → `*3`, `S1` (push button) → `4`, `C`, `S2` & `MP` (shield) → `GND`. |
 | **`R_ENC1`, `R_ENC2`** | `10kΩ` (`0603`) | Pull-up resistors from `2` (`A`) and `*3` (`B`) to `+5V`, matching the `KY-040` module circuit so zero firmware changes are needed. |
 | **`SW2`** | `SW_DPDT_x2` (`E-Switch 100DP1T1B1M2QE`) | PCB-mount miniature bat toggle switch (`ON-ON`, through-hole PC pins, `CustomKiCadLibrary:SW_Toggle_DPDT_PC_Pin_E-Switch_100DP1`) for the "Total Score" display toggle (`Pin 2` → `A3`, `Pin 3` → `GND`). |
 | **`BANK`, `FARKLE`, `CLEAR`** | `SW_Push` (`Button_Switch_THT:SW_PUSH-12mm`) | 12×12mm tactile pushbuttons with colored caps ([ProtoSupplies 12mm Tactile](https://protosupplies.com/product/tactile-momentary-pushbutton-green-12mm/)), pulling `*5` (`100`), `*6` (`010`), and `A2` (`001`) directly to `GND`. |
@@ -349,12 +351,16 @@ The complete schematic is captured in `hardware/kicad/FarkleScorekeeper/FarkleSc
 | **`D1`–`D7`** | `1N5819` Schottky Diodes (`SOD-123`) | Isolate the 3-bit button bus lines (`*5`, `*6`, `A2`) so unpressed multi-bit buttons do not short bus lines together (Finding F4 / Review R1). |
 
 #### 7. WS2812B LEDs & Serpentine Hierarchical Sub-Sheet (`LedGrid_StatusStrip.kicad_sch`)
+
+> **Why `8×10` Instead of `8×8` (Session 6 Update):** In the original hand-wired prototype, Guillermo settled for an `8×8` grid because pre-assembled NeoPixel matrices were only readily available in `8×8`. Since JLCPCB pick-and-places individual SMD `WS2812B` LEDs onto our custom PCB, we upgraded the progress grid to **`8×10` (8 player rows × 10 progress lights per player = 80 grid LEDs + 8 status strip LEDs = 88 total LEDs)**. Because a standard game of Farkle is played to **10,000 points**, 10 columns divide the winning score into clean **1,000-point increments per LED**.
+> **⚠️ Deferred Code & Software Doc Update:** The C++ firmware (`LedProgressGrid`, `GRID_LENGTH`) and software design docs (`design/COMPONENT_LIBRARIES.md`, etc.) will be updated to reflect the `8×10` grid at a later date.
+
 | Ref | Part / Value | Role & Pin / Net Wiring |
-|:--|:---|:--|
+|:--|:--|:--|
 | **`R1`, `R2`** | `330Ω` (`0603`, on main sheet) | Series data-line protection resistors between `U_BUF1` (`LED_GRID_RAW`, `LED_STRIP_RAW`) and hierarchical ports `GRID_DIN`, `STRIP_DIN`. |
-| **`LED1`–`LED64`** | `WS2812B` 5050 SMD LEDs (`5.0×5.0mm PLCC4`) | 8×8 progress grid (`LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm`) arranged in a **serpentine ("snake") chain** matching `LedProgressGrid::get_pixel_index(row, col)`:<br>• **Even rows (`Row 0, 2, 4, 6`):** Flow **Right-to-Left** (`Col 7` → `Col 0`; `LED1` enters at `R0,C7` and exits `LED8` at `R0,C0`).<br>• **Odd rows (`Row 1, 3, 5, 7`):** Flow **Left-to-Right** (`Col 0` → `Col 7`; `LED9` enters at `R1,C0` and exits `LED16` at `R1,C7`). |
-| **`LED65`–`LED72`** | `WS2812B` 5050 SMD LEDs (`5.0×5.0mm PLCC4`) | 8-LED status strip powered by `+5V` and `GND`; `LED65` `DIN` ← `STRIP_DIN`, daisy-chained `DOUT` → `DIN` through `LED72`. |
-| **`C_LED1`–`C_LED9`** | `100nF` Ceramic (`0603`, ×9) | Local high-frequency decoupling capacitors across `+5V` and `GND` for each row of 8 `WS2812B` LEDs. |
+| **`LED1`–`LED80`** | `WS2812B` 5050 SMD LEDs (`5.0×5.0mm PLCC4`) | **8×10 progress grid** (`LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm`, 8 player rows `R0..R7` × 10 score columns `C0..C9`) arranged in a **serpentine ("snake") chain**:<br>• **Even rows (`Row 0, 2, 4, 6`):** Flow **Right-to-Left** (`Col 9` → `Col 0`; `LED1` enters at `R0,C9` and exits `LED10` at `R0,C0`).<br>• **Odd rows (`Row 1, 3, 5, 7`):** Flow **Left-to-Right** (`Col 0` → `Col 9`; `LED11` enters at `R1,C0` and exits `LED20` at `R1,C9`, continuing through `LED80` at `R7,C9`). |
+| **`LED81`–`LED88`** | `WS2812B` 5050 SMD LEDs (`5.0×5.0mm PLCC4`) | 8-LED Farkle warning status strip (`Strip 0`–`Strip 7`) powered by `+5V` and `GND`; `LED81` `DIN` ← `STRIP_DIN`, daisy-chained `DOUT` → `DIN` through `LED88`. |
+| **`C_LED1`–`C_LED25`** | `100nF` Ceramic (`0603`, ×25) | Local high-frequency decoupling capacitors across `+5V` and `GND` distributed across the 8×10 progress grid (`C_LED1`–`C_LED8`, `C_LED10`–`C_LED25`) and the 8-LED status strip (`C_LED9`). |
 
 ---
 

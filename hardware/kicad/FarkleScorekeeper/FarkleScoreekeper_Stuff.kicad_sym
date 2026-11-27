@@ -468,7 +468,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Rotary_Encoder:RotaryEncoder_Alps_EC11E-Switch_Vertical_H20mm"
+		(property "Footprint" "CustomKiCadLibrary:RotaryEncoder_Bourns_PEC11R-4xxxF-Sxxxx"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -479,7 +479,7 @@
 				)
 			)
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.bourns.com/docs/Product-Datasheets/PEC11R.pdf"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -490,7 +490,7 @@
 				)
 			)
 		)
-		(property "Description" "Bare EC11 Rotary Encoder with Push Switch"
+		(property "Description" "Bourns PEC11R-4220F-S0024 24-Detent Rotary Encoder with Push Switch"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -852,18 +852,18 @@
 		(in_pos_files yes)
 		(duplicate_pin_numbers_are_jumpers no)
 		(property "Reference" "U"
-			(at 0 10.16 0)
+			(at 0 11.43 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects (font (size 1.27 1.27)))
 		)
 		(property "Value" "MP3-TF-16P"
-			(at 0 -10.16 0)
+			(at 0 8.89 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" ""
+		(property "Footprint" "CustomKiCadLibrary:DFPlayer_Mini_DIP16"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -877,7 +877,7 @@
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Description" ""
+		(property "Description" "DFPlayer Mini MP3-TF-16P 16-Pin Audio Module (per FN-M16P datasheet)"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -887,7 +887,7 @@
 		(symbol "MP3_TF_16P_0_1"
 			(rectangle
 				(start -10.16 7.62)
-				(end 10.16 -7.62)
+				(end 10.16 -20.32)
 				(stroke (width 0.254) (type default))
 				(fill (type background))
 			)
@@ -911,23 +911,83 @@
 				(name "TX" (effects (font (size 1.27 1.27))))
 				(number "3" (effects (font (size 1.27 1.27))))
 			)
-			(pin power_in line
+			(pin output line
 				(at -12.70 -5.08 0)
 				(length 2.54)
+				(name "DAC_R" (effects (font (size 1.27 1.27))))
+				(number "4" (effects (font (size 1.27 1.27))))
+			)
+			(pin output line
+				(at -12.70 -7.62 0)
+				(length 2.54)
+				(name "DAC_L" (effects (font (size 1.27 1.27))))
+				(number "5" (effects (font (size 1.27 1.27))))
+			)
+			(pin bidirectional line
+				(at -12.70 -10.16 0)
+				(length 2.54)
+				(name "USB+" (effects (font (size 1.27 1.27))))
+				(number "14" (effects (font (size 1.27 1.27))))
+			)
+			(pin bidirectional line
+				(at -12.70 -12.70 0)
+				(length 2.54)
+				(name "USB-" (effects (font (size 1.27 1.27))))
+				(number "15" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_in line
+				(at -2.54 -22.86 90)
+				(length 2.54)
 				(name "GND" (effects (font (size 1.27 1.27))))
-				(number "6" (effects (font (size 1.27 1.27))))
+				(number "7" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_in line
+				(at 2.54 -22.86 90)
+				(length 2.54)
+				(name "GND" (effects (font (size 1.27 1.27))))
+				(number "10" (effects (font (size 1.27 1.27))))
 			)
 			(pin output line
 				(at 12.70 2.54 180)
 				(length 2.54)
-				(name "SPK_1" (effects (font (size 1.27 1.27))))
-				(number "5" (effects (font (size 1.27 1.27))))
+				(name "SPK+" (effects (font (size 1.27 1.27))))
+				(number "6" (effects (font (size 1.27 1.27))))
 			)
 			(pin output line
 				(at 12.70 -2.54 180)
 				(length 2.54)
-				(name "SPK_2" (effects (font (size 1.27 1.27))))
-				(number "7" (effects (font (size 1.27 1.27))))
+				(name "SPK-" (effects (font (size 1.27 1.27))))
+				(number "8" (effects (font (size 1.27 1.27))))
+			)
+			(pin output line
+				(at 12.70 -5.08 180)
+				(length 2.54)
+				(name "BUSY" (effects (font (size 1.27 1.27))))
+				(number "16" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at 12.70 -7.62 180)
+				(length 2.54)
+				(name "IO1" (effects (font (size 1.27 1.27))))
+				(number "9" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at 12.70 -10.16 180)
+				(length 2.54)
+				(name "IO2" (effects (font (size 1.27 1.27))))
+				(number "11" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at 12.70 -12.70 180)
+				(length 2.54)
+				(name "ADKEY1" (effects (font (size 1.27 1.27))))
+				(number "12" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at 12.70 -15.24 180)
+				(length 2.54)
+				(name "ADKEY2" (effects (font (size 1.27 1.27))))
+				(number "13" (effects (font (size 1.27 1.27))))
 			)
 		)
 		(embedded_fonts no)
@@ -950,21 +1010,21 @@
 			(do_not_autoplace no)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SON:Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Datasheet" ""
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/tps2595.pdf"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(hide yes)
 			(effects (font (size 1.27 1.27)))
 		)
-		(property "Description" ""
+		(property "Description" "TI TPS259531DSGR 5V eFuse Power Protection IC (WSON-8 + Exposed Pad)"
 			(at 0 0 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -980,10 +1040,10 @@
 			)
 		)
 		(symbol "TPS2595_eFuse_1_1"
-			(pin power_in line
-				(at -12.70 5.08 0)
+			(pin passive line
+				(at -12.70 -5.08 0)
 				(length 2.54)
-				(name "VIN" (effects (font (size 1.27 1.27))))
+				(name "DVDT" (effects (font (size 1.27 1.27))))
 				(number "1" (effects (font (size 1.27 1.27))))
 			)
 			(pin input line
@@ -992,29 +1052,47 @@
 				(name "EN" (effects (font (size 1.27 1.27))))
 				(number "2" (effects (font (size 1.27 1.27))))
 			)
+			(pin power_in line
+				(at -12.70 5.08 0)
+				(length 2.54)
+				(name "IN" (effects (font (size 1.27 1.27))))
+				(number "3" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_in line
+				(at -12.70 2.54 0)
+				(length 2.54)
+				(name "IN" (effects (font (size 1.27 1.27))))
+				(number "4" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_out line
+				(at 12.70 5.08 180)
+				(length 2.54)
+				(name "OUT" (effects (font (size 1.27 1.27))))
+				(number "5" (effects (font (size 1.27 1.27))))
+			)
+			(pin open_collector line
+				(at 12.70 0.00 180)
+				(length 2.54)
+				(name "FLT" (effects (font (size 1.27 1.27))))
+				(number "6" (effects (font (size 1.27 1.27))))
+			)
 			(pin passive line
 				(at -12.70 -2.54 0)
 				(length 2.54)
 				(name "ILIM" (effects (font (size 1.27 1.27))))
-				(number "3" (effects (font (size 1.27 1.27))))
-			)
-			(pin passive line
-				(at -12.70 -5.08 0)
-				(length 2.54)
-				(name "DVDT" (effects (font (size 1.27 1.27))))
-				(number "4" (effects (font (size 1.27 1.27))))
+				(number "7" (effects (font (size 1.27 1.27))))
 			)
 			(pin power_in line
 				(at 0.00 -10.16 90)
 				(length 2.54)
 				(name "GND" (effects (font (size 1.27 1.27))))
-				(number "5" (effects (font (size 1.27 1.27))))
+				(number "8" (effects (font (size 1.27 1.27))))
 			)
-			(pin power_out line
-				(at 12.70 5.08 180)
+			(pin power_in line
+				(at 5.08 -10.16 90)
 				(length 2.54)
-				(name "VOUT" (effects (font (size 1.27 1.27))))
-				(number "6" (effects (font (size 1.27 1.27))))
+				(name "PAD" (effects (font (size 1.27 1.27))))
+				(number "9" (effects (font (size 1.27 1.27))))
 			)
 		)
 		(embedded_fonts no)
@@ -1107,7 +1185,7 @@
 			(effects (font (size 1.27 1.27)))
 		)
 		(property "Value" "74LVC245A"
-			(at 0 -15.24 0)
+			(at 0 -20.32 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects (font (size 1.27 1.27)))
@@ -1136,7 +1214,7 @@
 		(symbol "74LVC245A_Shifter_0_1"
 			(rectangle
 				(start -10.16 12.70)
-				(end 10.16 -12.70)
+				(end 10.16 -17.78)
 				(stroke (width 0.254) (type default))
 				(fill (type background))
 			)
@@ -1149,7 +1227,7 @@
 				(number "20" (effects (font (size 1.27 1.27))))
 			)
 			(pin power_in line
-				(at 0.00 -15.24 90)
+				(at 0.00 -20.32 90)
 				(length 2.54)
 				(name "GND" (effects (font (size 1.27 1.27))))
 				(number "10" (effects (font (size 1.27 1.27))))
@@ -1202,6 +1280,18 @@
 				(name "A6" (effects (font (size 1.27 1.27))))
 				(number "7" (effects (font (size 1.27 1.27))))
 			)
+			(pin input line
+				(at -12.70 -12.70 0)
+				(length 2.54)
+				(name "A7" (effects (font (size 1.27 1.27))))
+				(number "8" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at -12.70 -15.24 0)
+				(length 2.54)
+				(name "A8" (effects (font (size 1.27 1.27))))
+				(number "9" (effects (font (size 1.27 1.27))))
+			)
 			(pin output line
 				(at 12.70 2.54 180)
 				(length 2.54)
@@ -1238,6 +1328,18 @@
 				(name "B6" (effects (font (size 1.27 1.27))))
 				(number "13" (effects (font (size 1.27 1.27))))
 			)
+			(pin output line
+				(at 12.70 -12.70 180)
+				(length 2.54)
+				(name "B7" (effects (font (size 1.27 1.27))))
+				(number "12" (effects (font (size 1.27 1.27))))
+			)
+			(pin output line
+				(at 12.70 -15.24 180)
+				(length 2.54)
+				(name "B8" (effects (font (size 1.27 1.27))))
+				(number "11" (effects (font (size 1.27 1.27))))
+			)
 		)
 		(embedded_fonts no)
 	)
@@ -1254,7 +1356,7 @@
 			(effects (font (size 1.27 1.27)))
 		)
 		(property "Value" "74AHCT244"
-			(at 0 -15.24 0)
+			(at 0 -20.32 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects (font (size 1.27 1.27)))
@@ -1283,7 +1385,7 @@
 		(symbol "74AHCT244_Buffer_0_1"
 			(rectangle
 				(start -10.16 12.70)
-				(end 10.16 -12.70)
+				(end 10.16 -17.78)
 				(stroke (width 0.254) (type default))
 				(fill (type background))
 			)
@@ -1296,7 +1398,7 @@
 				(number "20" (effects (font (size 1.27 1.27))))
 			)
 			(pin power_in line
-				(at 0.00 -15.24 90)
+				(at 0.00 -20.32 90)
 				(length 2.54)
 				(name "GND" (effects (font (size 1.27 1.27))))
 				(number "10" (effects (font (size 1.27 1.27))))
@@ -1349,6 +1451,18 @@
 				(name "2A2" (effects (font (size 1.27 1.27))))
 				(number "13" (effects (font (size 1.27 1.27))))
 			)
+			(pin input line
+				(at -12.70 -12.70 0)
+				(length 2.54)
+				(name "2A3" (effects (font (size 1.27 1.27))))
+				(number "15" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at -12.70 -15.24 0)
+				(length 2.54)
+				(name "2A4" (effects (font (size 1.27 1.27))))
+				(number "17" (effects (font (size 1.27 1.27))))
+			)
 			(pin output line
 				(at 12.70 2.54 180)
 				(length 2.54)
@@ -1385,7 +1499,107 @@
 				(name "2Y2" (effects (font (size 1.27 1.27))))
 				(number "7" (effects (font (size 1.27 1.27))))
 			)
+			(pin output line
+				(at 12.70 -12.70 180)
+				(length 2.54)
+				(name "2Y3" (effects (font (size 1.27 1.27))))
+				(number "5" (effects (font (size 1.27 1.27))))
+			)
+			(pin output line
+				(at 12.70 -15.24 180)
+				(length 2.54)
+				(name "2Y4" (effects (font (size 1.27 1.27))))
+				(number "3" (effects (font (size 1.27 1.27))))
+			)
+		)
+		(embedded_fonts no)
+	)
+	(symbol "LM66100"
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "U"
+			(at 0 8.89 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "Value" "LM66100DCKR"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-363_SC-70-6"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "Datasheet" "https://www.ti.com/lit/ds/symlink/lm66100.pdf"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
+		)
+		(property "Description" "TI LM66100DCKR 5.5V 1.5A 79mOhm Ideal Diode with Always-ON Reverse Current Blocking (SC-70-6)"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects (font (size 1.27 1.27)))
+		)
+		(symbol "LM66100_0_1"
+			(rectangle
+				(start -7.62 6.35)
+				(end 7.62 -6.35)
+				(stroke (width 0.254) (type default))
+				(fill (type background))
+			)
+		)
+		(symbol "LM66100_1_1"
+			(pin power_in line
+				(at -10.16 2.54 0)
+				(length 2.54)
+				(name "VIN" (effects (font (size 1.27 1.27))))
+				(number "1" (effects (font (size 1.27 1.27))))
+			)
+			(pin input line
+				(at -10.16 -2.54 0)
+				(length 2.54)
+				(name "~{CE}" (effects (font (size 1.27 1.27))))
+				(number "3" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_in line
+				(at -2.54 -8.89 90)
+				(length 2.54)
+				(name "GND" (effects (font (size 1.27 1.27))))
+				(number "2" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at 2.54 -8.89 90)
+				(length 2.54)
+				(name "ST" (effects (font (size 1.27 1.27))))
+				(number "5" (effects (font (size 1.27 1.27))))
+			)
+			(pin passive line
+				(at 10.16 -2.54 180)
+				(length 2.54)
+				(name "N/C" (effects (font (size 1.27 1.27))))
+				(number "4" (effects (font (size 1.27 1.27))))
+			)
+			(pin power_out line
+				(at 10.16 2.54 180)
+				(length 2.54)
+				(name "VOUT" (effects (font (size 1.27 1.27))))
+				(number "6" (effects (font (size 1.27 1.27))))
+			)
 		)
 		(embedded_fonts no)
 	)
 )
+
