@@ -221,7 +221,7 @@ We deprecate the analog ladder due to noise. We use a 3-pin digital bus (A2, D6,
 
 ## **Updated Code Concepts for Uno R4**
 
-Since you are using the Uno R4 WiFi, you can take advantage of the ArduinoLEDMatrix library if you were using the built-in grid, but for your external NeoPixels, stick to Adafruit\_NeoPixel.
+Since you are using the Uno R4 WiFi, you can take advantage of the ArduinoLEDMatrix library if you were using the built-in grid, and for the external WS2812B grid and status strip we use `FastLED` (`WS2812B`, `GRB`).
 
 ### Setup Snippet
 ```cpp

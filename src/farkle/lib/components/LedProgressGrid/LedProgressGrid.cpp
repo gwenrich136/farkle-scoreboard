@@ -5,19 +5,29 @@
 #define BLINK_HALF_PERIOD 500
 #define FULL_SATURATION 255
 #define DEFAULT_BRIGHTNESS 128
+#define FASTLED_FULL_SCALE 255
+#define HUE_16_TO_8_SHIFT 8
 
-// Constructor: initializes the NeoPixel object for the 8x10 (80-LED) grid
+// Constructor: initializes state for the 8x10 (80-LED) FastLED progress grid
 LedProgressGrid::LedProgressGrid(uint8_t pin)
-  : _pixels(GRID_NUM_PIXELS, pin, NEO_GRB + NEO_KHZ800),
-    _targetScore(DEFAULT_TARGET_SCORE)
+  : _pin(pin),
+    _controller(nullptr),
+    _playerCount(0),
+    _maxScore(DEFAULT_TARGET_SCORE),
+    _targetScore(DEFAULT_TARGET_SCORE),
+    _isBlinkOn(false)
 {
     memset(_playerHues, 0, sizeof(_playerHues));
+    fill_solid(_leds, GRID_NUM_PIXELS, CRGB::Black);
     _lastState.isDirty = true;
 }
 
 void LedProgressGrid::begin() {
-  _pixels.begin();           // Initialize NeoPixel strip object
-  reset(); // Call reset to initialize all state and clear display
+  if (_controller == nullptr) {
+    // FastLED requires a compile-time pin template parameter; register the hardware grid pin (A0).
+    _controller = &FastLED.addLeds<WS2812B, LED_GRID_DATA_PIN, GRB>(_leds, GRID_NUM_PIXELS);
+  }
+  reset(); // Initialize all state and clear display
 }
 
 void LedProgressGrid::setTargetScore(int target) {
@@ -26,22 +36,30 @@ void LedProgressGrid::setTargetScore(int target) {
     _lastState.isDirty = true;
 }
 
+CRGB LedProgressGrid::hsv16ToRgb(uint16_t hue, uint8_t saturation, uint8_t value) const {
+    CRGB color;
+    hsv2rgb_spectrum(CHSV(hue >> HUE_16_TO_8_SHIFT, saturation, value), color);
+    return color;
+}
+
+void LedProgressGrid::showPixels() {
+    if (_controller != nullptr) {
+        _controller->showLeds(FASTLED_FULL_SCALE);
+    }
+}
+
 void LedProgressGrid::illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness) {
   int num_pixels = (int) (ratio * GRID_COLS);
   float remainder = (ratio * GRID_COLS) - num_pixels;
   // Rows snake in serpentine order: even rows flow Right-to-Left, odd rows Left-to-Right
-    uint32_t color = _pixels.ColorHSV(hue, FULL_SATURATION, brightness);
+    CRGB color = hsv16ToRgb(hue, FULL_SATURATION, brightness);
     for (int col = 0; col < num_pixels; ++col) {
-      _pixels.setPixelColor(
-        get_pixel_index(row, col),
-        color);
+      _leds[get_pixel_index(row, col)] = color;
     }
     // Only draw partial pixel if we haven't filled the row
     if (num_pixels < GRID_COLS) {
-      _pixels.setPixelColor(
-        get_pixel_index(row, num_pixels),
-        _pixels.ColorHSV(hue, FULL_SATURATION, getRemainderBrightness(remainder, brightness))
-      );
+      _leds[get_pixel_index(row, num_pixels)] =
+        hsv16ToRgb(hue, FULL_SATURATION, getRemainderBrightness(remainder, brightness));
     }
 }
 
@@ -94,8 +112,8 @@ bool LedProgressGrid::isMaxPlayersReached() {
 }
 
 void LedProgressGrid::clear() {
-  _pixels.clear();
-  _pixels.show();
+  fill_solid(_leds, GRID_NUM_PIXELS, CRGB::Black);
+  showPixels();
   _lastState = State();
   _lastState.isDirty = true;
 }
@@ -142,7 +160,7 @@ void LedProgressGrid::update(const int* scores, int playerCount, int currentPlay
       highestScore = potentialScore;
     }
   }
-  _maxScore = max(_targetScore, highestScore);
+  _maxScore = (_targetScore > highestScore) ? _targetScore : highestScore;
 
   // 2. Prepare state for refresh check
   State currentState;
@@ -168,7 +186,7 @@ void LedProgressGrid::update(const int* scores, int playerCount, int currentPlay
     return;
   }
 
-  _pixels.clear();
+  fill_solid(_leds, GRID_NUM_PIXELS, CRGB::Black);
 
   for (int playerIdx = 0; playerIdx < _playerCount; ++playerIdx) {
     PlayerRows rows = PlayerLayout::getMapping(_playerCount, playerIdx);
@@ -185,7 +203,7 @@ void LedProgressGrid::update(const int* scores, int playerCount, int currentPlay
     renderPlayerRows(rows, _playerHues[playerIdx], ratioToDraw, DEFAULT_BRIGHTNESS);
   }
 
-  _pixels.show();
+  showPixels();
 }
 
 void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue) {
@@ -208,7 +226,7 @@ void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlaye
     return;
   }
 
-  _pixels.clear();
+  fill_solid(_leds, GRID_NUM_PIXELS, CRGB::Black);
 
   int effectivePlayerCount = _playerCount + (isPlayerPending ? 1 : 0);
 
@@ -225,5 +243,5 @@ void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlaye
       renderPlayerRows(rows, *pendingPlayerHue, 1.0f, DEFAULT_BRIGHTNESS);
   }
 
-  _pixels.show();
+  showPixels();
 }

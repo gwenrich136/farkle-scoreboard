@@ -59,7 +59,7 @@ The `FarkleWarningLights` component provides a system-wide visual map of every p
     -   **0 Farkles**: **White** (Blinking player only; Idle/Solid players are **OFF**).
     -   **1 Farkle**: **Yellow** (Warning).
     -   **2+ Farkles**: **Red** (Danger).
--   **Hardware Optimization**: The component tracks the previous state and only calls `pixels.show()` when a value, current player, or blink state has changed.
+-   **Hardware Optimization**: The component uses `FastLED` (`CRGB` static array + `CLEDController` on `A1`, `WS2812B`/`GRB`) and tracks the previous state, only calling `_controller->showLeds()` when a value, current player, or blink state has changed.
 -   **Safety**: The strip is automatically cleared during `reset()`.
 
 ---
@@ -110,7 +110,7 @@ The `LedProgressGrid` component manages an 8x10 (80-LED) NeoPixel grid (8 player
 -   **Internal `maxScore` Calculation:** The `update` method calculates the effective `maxScore` for display scaling as `max(targetScore, max_potential_player_score)`. This ensures that the grid bounds expand when a player reaches or exceeds the target, providing clear visual feedback on the progress relative to the goal and the competition.
 -   **Non-Linear Brightness (Gamma Correction):** To align with human visual perception, the "remainder" pixel (the partially lit LED at the end of a bar) uses a 4th-degree polynomial brightness curve ($brightness = (2.7x^4 - 3.15x^3 + 1.2x^2 + 0.25x) \times max\_brightness$). This curve ($y'(0)=0.25$, $y'(1)=4$) ensures a slow increase at the low end to allow distinguishing small values, while ramping up significantly at the high end to account for the fact that a noticeable difference requires a larger absolute change when brightness is already high.
 -   **Blinking:** Blinking effects for at-risk scores and pending players are handled internally, using `millis()` for timing (500ms on/off cycle).
--   **Memory & Optimization:** To prevent unnecessary hardware communication, the component maintains a `State` "memory". It only calls `_pixels.show()` if the input state (scores, current player, at-risk score, or blink state) has changed since the last refresh. An internal `isDirty` flag within the `State` struct can be used to force a refresh after operations like `reset()` or `addPlayer()`.
+-   **Memory & Optimization:** Uses `FastLED` (`CRGB _leds[80]` static array + `CLEDController` on `A0`, `WS2812B`/`GRB`, `hsv2rgb_spectrum` for 16-bit-to-8-bit hue mapping) with zero dynamic allocation. To prevent unnecessary hardware communication, the component maintains a `State` "memory" and only calls `_controller->showLeds()` if the input state (scores, current player, at-risk score, or blink state) has changed since the last refresh. An internal `isDirty` flag within the `State` struct can be used to force a refresh after operations like `reset()` or `addPlayer()`.
 
 ---
 

@@ -3,11 +3,11 @@
 #include <vector>
 #include <iostream>
 #include "LedProgressGrid.h"
-#include "Adafruit_NeoPixel.h"
+#include "FastLED.h"
 #include "Arduino.h"
 
 // Hardware & Dimension Constants
-#define TEST_NEOPIXEL_PIN 6
+#define TEST_LED_GRID_PIN A0
 #define EXPECTED_GRID_ROWS 8
 #define EXPECTED_GRID_COLS 10
 #define EXPECTED_GRID_NUM_PIXELS 80
@@ -67,25 +67,27 @@
 #define TEST_BLINK_ADVANCE_50MS 50
 #define TEST_BLINK_ADVANCE_450MS 450
 
-// Expected Packed Mock NeoPixel Colors (ColorHSV packs: (hue << 16) | (sat << 8) | val)
+// Expected Packed Mock FastLED Colors (mock hsv2rgb_spectrum stores (h8, s, v) when v > 0, or 0x000000 when v == 0)
+#define TEST_HUE_8BIT ((uint32_t)(TEST_HUE >> 8))
 #define MOCK_SATURATION_FULL 255u
 #define MOCK_BRIGHTNESS_SOLID 128u
 #define MOCK_BRIGHTNESS_HALF_REMAINDER 25u // 4th-degree polynomial y(0.5) = 0.2 -> (int)(128 * 0.2) = 25
-#define MOCK_BRIGHTNESS_ZERO 0u
-#define EXPECTED_COLOR_FULL (((uint32_t)TEST_HUE << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_SOLID)
-#define EXPECTED_COLOR_HALF_REMAINDER (((uint32_t)TEST_HUE << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_HALF_REMAINDER)
-#define EXPECTED_COLOR_ZERO_REMAINDER (((uint32_t)TEST_HUE << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_ZERO)
+#define EXPECTED_COLOR_FULL ((TEST_HUE_8BIT << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_SOLID)
+#define EXPECTED_COLOR_HALF_REMAINDER ((TEST_HUE_8BIT << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_HALF_REMAINDER)
+#define EXPECTED_COLOR_OFF 0x000000u
 
 // Access global mock state
-extern std::map<uint16_t, uint32_t> mockNeoPixelState;
-extern int mockNeoPixelShowCount;
+extern std::map<uint16_t, CRGB> mockFastLedState;
+extern int mockFastLedShowCount;
+extern int mockFastLedRegisteredCount;
 
 LedProgressGrid* grid;
 
 void setUp(void) {
-    mockNeoPixelState.clear();
-    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
-    grid = new LedProgressGrid(TEST_NEOPIXEL_PIN);
+    mockFastLedState.clear();
+    mockFastLedShowCount = TEST_SHOW_COUNT_ZERO;
+    mockFastLedRegisteredCount = TEST_SHOW_COUNT_ZERO;
+    grid = new LedProgressGrid(TEST_LED_GRID_PIN);
     grid->begin();
 }
 
@@ -93,9 +95,12 @@ void tearDown(void) {
     delete grid;
 }
 
-// Verifies that begin() (via reset()) leaves all NeoPixels cleared initially.
+// Verifies that begin() (via reset()) registers 80 FastLED pixels and clears all of them to Black.
 void test_LedProgressGrid_InitialState(void) {
-    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ZERO, mockNeoPixelState.size());
+    TEST_ASSERT_EQUAL(EXPECTED_GRID_NUM_PIXELS, mockFastLedRegisteredCount);
+    for (int i = ROW_0; i < EXPECTED_GRID_NUM_PIXELS; ++i) {
+        TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[(uint16_t)i].pack());
+    }
 }
 
 // Verifies that adding players returns sequential 0-based player indices.
@@ -107,51 +112,51 @@ void test_LedProgressGrid_AddPlayer(void) {
     TEST_ASSERT_EQUAL(TEST_PLAYER_INDEX_1, p2);
 }
 
-// Verifies that repeated update() calls with identical state skip redundant show() calls.
+// Verifies that repeated update() calls with identical state skip redundant showLeds() calls.
 void test_LedProgressGrid_Optimization(void) {
     std::vector<int> scores = {TEST_SCORE_1000, TEST_SCORE_2000};
     grid->addPlayer(TEST_HUE);
     grid->addPlayer(TEST_HUE);
 
-    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
+    mockFastLedShowCount = TEST_SHOW_COUNT_ZERO;
     grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
-    int count1 = mockNeoPixelShowCount;
+    int count1 = mockFastLedShowCount;
     TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, count1);
 
     grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
-    int count2 = mockNeoPixelShowCount;
+    int count2 = mockFastLedShowCount;
     TEST_ASSERT_EQUAL(count1, count2);
 
-    // Changing state should trigger show()
+    // Changing state should trigger showLeds()
     scores[TEST_PLAYER_INDEX_0] = TEST_SCORE_1100;
     grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
-    TEST_ASSERT_EQUAL(count1 + TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+    TEST_ASSERT_EQUAL(count1 + TEST_SHOW_COUNT_ONE, mockFastLedShowCount);
 }
 
 // Verifies that pregame blinking only triggers hardware refreshes when the 500ms blink phase flips.
 void test_LedProgressGrid_Pregame_Blink_Optimization(void) {
     grid->reset();
-    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
+    mockFastLedShowCount = TEST_SHOW_COUNT_ZERO;
 
     // Force 100ms (< 500ms blink threshold)
     advance_millis(TEST_BLINK_ADVANCE_100MS);
     grid->displayPlayersPregame(TEST_HUE);
-    int count1 = mockNeoPixelShowCount;
+    int count1 = mockFastLedShowCount;
     TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, count1);
 
     // Call again at same time
     grid->displayPlayersPregame(TEST_HUE);
-    TEST_ASSERT_EQUAL(count1, mockNeoPixelShowCount);
+    TEST_ASSERT_EQUAL(count1, mockFastLedShowCount);
 
     // Advance 50ms (still < 500ms, so blink state unchanged)
     advance_millis(TEST_BLINK_ADVANCE_50MS);
     grid->displayPlayersPregame(TEST_HUE);
-    TEST_ASSERT_EQUAL(count1, mockNeoPixelShowCount);
+    TEST_ASSERT_EQUAL(count1, mockFastLedShowCount);
 
     // Advance to 600ms (blink state changes)
     advance_millis(TEST_BLINK_ADVANCE_450MS);
     grid->displayPlayersPregame(TEST_HUE);
-    TEST_ASSERT_EQUAL(count1 + TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+    TEST_ASSERT_EQUAL(count1 + TEST_SHOW_COUNT_ONE, mockFastLedShowCount);
 }
 
 // Verifies that 50% progress (5,000 / 10,000) fills exactly 5 of 10 columns across single-player rows (2-5) in serpentine order.
@@ -160,26 +165,26 @@ void test_LedProgressGrid_Update_Basic(void) {
     std::vector<int> scores = {TEST_SCORE_5000};
     grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
 
-    // 1 player occupies rows 2, 3, 4, 5. 5000 / 10000 = 0.5 -> 5 solid pixels (cols 0..4) + 0-remainder pixel at col 5.
+    // 1 player occupies rows 2, 3, 4, 5. 5000 / 10000 = 0.5 -> 5 solid pixels (cols 0..4), cols 5..9 OFF.
     for (int col = COL_0; col <= COL_4; ++col) {
-        TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_2, col)]);
-        TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_3, col)]);
+        TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockFastLedState[LedProgressGrid::get_pixel_index(ROW_2, col)].pack());
+        TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockFastLedState[LedProgressGrid::get_pixel_index(ROW_3, col)].pack());
     }
-    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_ZERO_REMAINDER, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_2, COL_5)]);
-    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_ZERO_REMAINDER, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_3, COL_5)]);
-    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(ROW_2, COL_6)));
-    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(ROW_3, COL_6)));
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[LedProgressGrid::get_pixel_index(ROW_2, COL_5)].pack());
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[LedProgressGrid::get_pixel_index(ROW_3, COL_5)].pack());
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[LedProgressGrid::get_pixel_index(ROW_2, COL_6)].pack());
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[LedProgressGrid::get_pixel_index(ROW_3, COL_6)].pack());
 }
 
-// Verifies that update() safely exits early without calling show() if fewer scores than registered players are passed.
+// Verifies that update() safely exits early without calling showLeds() if fewer scores than registered players are passed.
 void test_LedProgressGrid_InsufficientScores(void) {
     grid->addPlayer(TEST_HUE);
     std::vector<int> emptyScores;
 
-    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
+    mockFastLedShowCount = TEST_SHOW_COUNT_ZERO;
     grid->update(emptyScores.data(), emptyScores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
 
-    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ZERO, mockNeoPixelShowCount);
+    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ZERO, mockFastLedShowCount);
 }
 
 // Verifies that player registration enforces the 8-row MAX_PLAYERS hardware limit.
@@ -203,23 +208,23 @@ void test_LedProgressGrid_MaxPlayers(void) {
 
 // Verifies that lowering target score invalidates cached state and expands 1,000 pts from 1 column to all 10 columns.
 void test_LedProgressGrid_SetTargetScore(void) {
-    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
+    mockFastLedShowCount = TEST_SHOW_COUNT_ZERO;
     grid->addPlayer(TEST_HUE);
     std::vector<int> scores = {TEST_SCORE_1000};
 
     // Default target is 10000: 1000/10000 = 0.1 -> 1 full column out of 10
     grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
-    int showCount1 = mockNeoPixelShowCount;
+    int showCount1 = mockFastLedShowCount;
     TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, showCount1);
-    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_2, COL_0)]);
-    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(ROW_2, COL_9)));
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockFastLedState[LedProgressGrid::get_pixel_index(ROW_2, COL_0)].pack());
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[LedProgressGrid::get_pixel_index(ROW_2, COL_9)].pack());
 
     // Lower target to 1000: 1000/1000 = 1.0 -> all 10 columns filled
     grid->setTargetScore(TEST_TARGET_SCORE_LOW);
     grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
 
-    TEST_ASSERT_EQUAL(showCount1 + TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
-    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_2, COL_9)]);
+    TEST_ASSERT_EQUAL(showCount1 + TEST_SHOW_COUNT_ONE, mockFastLedShowCount);
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockFastLedState[LedProgressGrid::get_pixel_index(ROW_2, COL_9)].pack());
 }
 
 // Verifies that _maxScore scales exactly to the highest score (above target) rather than rounding to fixed steps.
@@ -297,28 +302,28 @@ void test_LedProgressGrid_TenColumnProgressFill(void) {
     grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
 
     // Row 0 (500 pts = 0.5 cols)
-    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_HALF_REMAINDER, mockNeoPixelState[PIXEL_INDEX_R0_C0]);
-    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(PIXEL_INDEX_R0_C1));
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_HALF_REMAINDER, mockFastLedState[PIXEL_INDEX_R0_C0].pack());
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[PIXEL_INDEX_R0_C1].pack());
 
     // Row 1 (1500 pts = 1.5 cols)
-    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockNeoPixelState[PIXEL_INDEX_R1_C0]);
-    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_HALF_REMAINDER, mockNeoPixelState[PIXEL_INDEX_R1_C1]);
-    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(PIXEL_INDEX_R1_C2));
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockFastLedState[PIXEL_INDEX_R1_C0].pack());
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_HALF_REMAINDER, mockFastLedState[PIXEL_INDEX_R1_C1].pack());
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[PIXEL_INDEX_R1_C2].pack());
 
-    // Row 7 (10000 pts = 10 full cols, pixels 70..79, no out-of-bounds write at pixel 80)
+    // Row 7 (10000 pts = 10 full cols, pixels 70..79, no out-of-bounds entry at pixel 80)
     for (int col = COL_0; col <= COL_9; ++col) {
         int pixelIdx = LedProgressGrid::get_pixel_index(ROW_7, col);
-        TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockNeoPixelState[pixelIdx]);
+        TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockFastLedState[pixelIdx].pack());
     }
-    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(PIXEL_INDEX_OUT_OF_BOUNDS));
+    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockFastLedState.count(PIXEL_INDEX_OUT_OF_BOUNDS));
 
-    // Case 2: 1000 pts on Row 0 (even) -> exactly 1 full column -> col 0 (pixel 9) full, col 1 (pixel 8) zero remainder
+    // Case 2: 1000 pts on Row 0 (even) -> exactly 1 full column -> col 0 (pixel 9) full, col 1 (pixel 8) OFF
     scores[TEST_PLAYER_INDEX_0] = TEST_SCORE_1000;
     grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
 
-    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockNeoPixelState[PIXEL_INDEX_R0_C0]);
-    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_ZERO_REMAINDER, mockNeoPixelState[PIXEL_INDEX_R0_C1]);
-    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(PIXEL_INDEX_R0_C2));
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockFastLedState[PIXEL_INDEX_R0_C0].pack());
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[PIXEL_INDEX_R0_C1].pack());
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_OFF, mockFastLedState[PIXEL_INDEX_R0_C2].pack());
 }
 
 int main(void) {

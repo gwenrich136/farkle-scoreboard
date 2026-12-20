@@ -2,7 +2,7 @@
 #define LedProgressGrid_h
 
 #include <Arduino.h>
-#include <Adafruit_NeoPixel.h>
+#include <FastLED.h>
 #include <optional>
 #include "PlayerLayout.h"
 #include "GameConstants.h"
@@ -10,6 +10,7 @@
 #define GRID_ROWS 8
 #define GRID_COLS 10
 #define GRID_NUM_PIXELS (GRID_ROWS * GRID_COLS)
+#define LED_GRID_DATA_PIN A0
 
 /**
  * LedProgressGrid
@@ -77,7 +78,9 @@ public:
   static int get_pixel_index(int row, int col);
 
 private:
-  Adafruit_NeoPixel _pixels;
+  uint8_t _pin;
+  CRGB _leds[GRID_NUM_PIXELS];
+  CLEDController* _controller;
 
   int _playerCount;
   uint16_t _playerHues[MAX_PLAYERS];
@@ -89,9 +92,11 @@ private:
 
   void illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness = 255);
   int getRemainderBrightness(float remainder, int fullBrightness);
+  CRGB hsv16ToRgb(uint16_t hue, uint8_t saturation, uint8_t value) const;
 
   bool shouldRefresh(const State& newState);
   void renderPlayerRows(PlayerRows rows, uint16_t hue, float ratio, uint8_t brightness);
+  void showPixels();
 };
 
 #endif

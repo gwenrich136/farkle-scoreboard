@@ -2,10 +2,25 @@
 #define FarkleWarningLights_h
 
 #include "Arduino.h"
-#include <Adafruit_NeoPixel.h>
+#include <FastLED.h>
 #include "PlayerLayout.h"
 #include "GameConstants.h"
 
+#define FARKLE_STRIP_NUM_LEDS 8
+#define FARKLE_LIGHTS_DATA_PIN A1
+
+/**
+ * FarkleWarningLights
+ *
+ * Stateful UI component that drives the 1x8 WS2812B FastLED status strip
+ * acting as both the active-turn indicator and per-player farkle danger map.
+ *
+ * Responsibilities:
+ * - Map 1-8 players across the 8 status LEDs using PlayerLayout.
+ * - Render active-player blinking turn cues (White/Yellow/Red) and idle warning levels.
+ * - Drive the full-brightness alternating Red/Yellow penalty farkle alarm animation.
+ * - Cache rendered state to skip redundant FastLED bus refreshes.
+ */
 class FarkleWarningLights
 {
   public:
@@ -20,7 +35,9 @@ class FarkleWarningLights
     void alternate(int currentPlayerIndex, int playerCount);
 
   private:
-    Adafruit_NeoPixel _pixels;
+    int _pin;
+    CRGB _leds[FARKLE_STRIP_NUM_LEDS];
+    CLEDController* _controller;
 
     struct State {
         int farkleCounts[MAX_PLAYERS] = {0};
@@ -48,7 +65,9 @@ class FarkleWarningLights
 
     State _lastState;
 
-    void setPlayerPixels(int startRow, int numRows, uint32_t color);
+    CRGB hsv16ToRgb(uint16_t hue, uint8_t saturation, uint8_t value) const;
+    void setPlayerPixels(int startRow, int numRows, CRGB color);
+    void showPixels();
 };
 
 #endif
