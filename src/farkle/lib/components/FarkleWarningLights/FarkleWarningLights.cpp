@@ -1,4 +1,5 @@
 #include "FarkleWarningLights.h"
+#include "NeoPixelShow.h"
 
 #define NUM_LEDS 8
 
@@ -10,13 +11,13 @@ FarkleWarningLights::FarkleWarningLights(int pin)
 
 void FarkleWarningLights::begin() {
     _pixels.begin();
-    _pixels.show(); // Clear
+    showNeoPixels(_pixels); // Clear
 }
 
 void FarkleWarningLights::farkle_state(int state) {
     if (state == 0) {
         _pixels.clear();
-        _pixels.show();
+        showNeoPixels(_pixels);
         _lastState.playerCount = 0; // Reset state tracking
         _lastState.isDirty = true;
     }
@@ -93,7 +94,7 @@ void FarkleWarningLights::update(const int* farkleCounts, int playerCount, int b
         }
     }
 
-    _pixels.show();
+    showNeoPixels(_pixels);
 }
 
 void FarkleWarningLights::setPlayerPixels(int startRow, int numRows, uint32_t color) {
@@ -134,7 +135,7 @@ void FarkleWarningLights::alternate(int currentPlayerIndex, int playerCount) {
     // Clear all first to ensure clean state
     _pixels.clear();
     setPlayerPixels(rows.startRow, rows.numRows, color);
-    _pixels.show();
+    showNeoPixels(_pixels);
 
     // Invalidate state so next regular update refreshes correctly
     _lastState.isDirty = true;

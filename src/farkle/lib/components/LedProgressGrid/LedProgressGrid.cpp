@@ -1,4 +1,5 @@
 #include "LedProgressGrid.h"
+#include "NeoPixelShow.h"
 #include <cstring>
 
 #define DEFAULT_TARGET_SCORE 10000
@@ -95,7 +96,7 @@ bool LedProgressGrid::isMaxPlayersReached() {
 
 void LedProgressGrid::clear() {
   _pixels.clear();
-  _pixels.show();
+  showNeoPixels(_pixels);
   _lastState = State();
   _lastState.isDirty = true;
 }
@@ -185,7 +186,7 @@ void LedProgressGrid::update(const int* scores, int playerCount, int currentPlay
     renderPlayerRows(rows, _playerHues[playerIdx], ratioToDraw, DEFAULT_BRIGHTNESS);
   }
 
-  _pixels.show();
+  showNeoPixels(_pixels);
 }
 
 void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue) {
@@ -225,5 +226,5 @@ void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlaye
       renderPlayerRows(rows, *pendingPlayerHue, 1.0f, DEFAULT_BRIGHTNESS);
   }
 
-  _pixels.show();
+  showNeoPixels(_pixels);
 }
