@@ -186,7 +186,7 @@ The `SoundPlayer` component provides a fire-and-forget interface for triggering 
 -   **`void stop()`**: Immediately stops any currently playing sound. Internally calls `dfPlayer.stop()`.
 
 ### Key Logic & Behavior
--   **Fire-and-Forget:** Phases call `play()` or `stop()` without needing to poll or manage playback state. The DFPlayer handles decoding and amplification autonomously.
+-   **Fire-and-Forget (ACK Disabled):** `begin()` initializes `DFRobotDFPlayerMini` with `isACK = false` (`_dfPlayer.begin(Serial1, DFPLAYER_USE_ACK)`). Because `SoundPlayer` never reads status back from the module, disabling ACK mode prevents a deadlock in `DFRobotDFPlayerMini::sendStack()` where any missed `0x41` ACK (e.g., dropped during NeoPixel `noInterrupts()`, clone chip omission, or an unplugged module) while `_isAvailable` is latched `true` causes an infinite wait loop. Each `play()`/`stop()` sends its 10-byte UART frame followed by a bounded 10ms pacing delay.
 -   **No Mute Awareness:** The software has no knowledge of the hardware mute switch state. Commands are sent regardless; silence is achieved purely by the DPDT switch disconnecting the speaker.
 -   **Volume:** Hardcoded via `dfPlayer.volume(20)` during `begin()`. The DFPlayer supports volume levels 0–30.
 -   **Library Dependency:** Uses the `DFRobotDFPlayerMini` library (installed via PlatformIO `lib_deps`).

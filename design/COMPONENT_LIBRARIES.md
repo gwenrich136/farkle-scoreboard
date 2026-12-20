@@ -275,7 +275,7 @@ The `SoundPlayer` component provides a fire-and-forget interface for triggering 
 -   **`void stop()`**: Immediately stops any currently playing sound. Internally calls `dfPlayer.stop()`.
 
 ### Key Logic & Behavior
--   **Fire-and-Forget:** Phases call `play()` or `stop()` without needing to poll or manage playback state. The DFPlayer handles decoding and amplification autonomously.
+-   **Fire-and-Forget (ACK Disabled):** Phases call `play()` or `stop()` without needing to poll or manage playback state. `begin()` passes `isACK = false` (`DFPLAYER_USE_ACK`) to `DFRobotDFPlayerMini::begin()` so `sendStack()` never blocks waiting on `Serial1` RX replies (preventing `sendStack()` deadlocks on missed ACKs or unplugged hardware).
 -   **No Mute Awareness:** The software has no knowledge of the hardware mute switch state. Commands are sent regardless; silence is achieved purely by the DPDT switch disconnecting the speaker.
 -   **Volume:** Hardcoded via `dfPlayer.volume(20)` during `begin()`. The DFPlayer supports volume levels 0–30.
 -   **Startup Delay:** The DFPlayer module requires approximately 200ms after power-on before it can accept commands. The `begin()` method should account for this with a brief delay or retry logic.

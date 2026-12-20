@@ -1,5 +1,9 @@
 #include "SoundPlayer.h"
 
+// Disable DFPlayer ACK mode to prevent an infinite loop in DFRobotDFPlayerMini::sendStack()
+// when an ACK is missed while _isAvailable is latched true (Issue #179).
+#define DFPLAYER_USE_ACK false
+
 SoundPlayer::SoundPlayer() : _activeSustainingEffect(SFX_NONE) {
 }
 
@@ -8,7 +12,7 @@ void SoundPlayer::begin() {
     // Add brief delay for DFPlayer to initialize after power-on
     delay(200);
 
-    if (_dfPlayer.begin(Serial1)) {
+    if (_dfPlayer.begin(Serial1, DFPLAYER_USE_ACK)) {
         _dfPlayer.volume(20); // Hardcoded level per spec
 
         // Play startup chime after successful initialization

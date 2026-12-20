@@ -282,6 +282,7 @@ pio test -e component_tests
 
 ### 6.10 Example Test Cases: `SoundPlayer`
 *   **`test_begin_initializes_serial_and_volume`**: Verifies that the component configures UART and sets default volume, triggering the startup boot chime (index 100).
+*   **`test_begin_disables_ack_to_prevent_deadlock`**: Verifies that `begin()` initializes `DFRobotDFPlayerMini` with `isACK = false` (while keeping `doReset = true`), preventing the `sendStack()` infinite loop on missed ACKs (Issue #179).
 *   **`test_play_maps_enum_directly_to_file`**: Verifies that playing a game sound maps directly to the corresponding file on the SD card (no offsets).
 *   **`test_play_system_sound_maps_directly`**: Verifies that playing a system sound (index 100+) maps directly to the corresponding file on the SD card.
 *   **`test_stop_stops_active_sustaining_effect`**: Verifies that stop logic appropriately halts the currently playing sustaining track.
