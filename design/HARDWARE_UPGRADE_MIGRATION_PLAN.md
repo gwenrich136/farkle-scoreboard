@@ -44,7 +44,7 @@ To accommodate the increased pin cost of the SPI LCD while preserving hardware e
 | **D11** | **SPI COPI** | Shared Data Out (MOSI) | **Active (V1)** |
 | **D12** | **SPI CIPO** | Shared Data In (MISO) | **Active (V1)** |
 | **D13** | **SPI SCK** | Shared SPI Clock | **Active (V1)** |
-| **A0** | **LED Grid** | NeoPixel Data (8x8) | **Active (V1)** |
+| **A0** | **LED Grid** | NeoPixel Data (8x10) | **Active (V2)** |
 | **A1** | **Status Strip** | NeoPixel Data (8-LED) | **DONE (V2)** |
 | **A2** | **BUS BIT 0** | **Digital Input** (3-Bit Bus) | **DONE (V2)** |
 | **A3** | **Latching Switch** | **"Total Score" Toggle** | **DONE (V2)** |

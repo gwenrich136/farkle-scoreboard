@@ -269,9 +269,13 @@ pio test -e component_tests
 *   **`test_no_auto_repeat`**: Verifies that holding down a bus combination emits the corresponding action exactly once, requiring a return to 0 (NONE) to trigger again.
 
 ### 6.8 Example Test Cases: `LedProgressGrid`
+*   **`test_LedProgressGrid_Update_Basic`**: Verifies that 50% progress (5,000 / 10,000) fills exactly 5 of 10 columns across single-player rows (2–5) in serpentine order.
+*   **`test_LedProgressGrid_SetTargetScore`**: Verifies that lowering the target score invalidates cached state and expands 1,000 points from 1 column to all 10 columns.
 *   **`test_LedProgressGrid_MaxScore_Exact`**: Verifies that `_maxScore` scales exactly to the highest score (if above target) rather than jumping by fixed increments.
 *   **`test_LedProgressGrid_MaxScore_IncludesAtRisk`**: Verifies that the dynamic grid maximum correctly incorporates the current player's at-risk points.
 *   **`test_LedProgressGrid_MaxScore_Shrinking`**: Verifies that the grid bounds can shrink back to the target score if a leading player farkles or a turn ends without banking.
+*   **`test_LedProgressGrid_SerpentinePixelIndex`**: Verifies the 8×10 grid dimensions (`GRID_ROWS = 8`, `GRID_COLS = 10`, `GRID_NUM_PIXELS = 80`) and serpentine pixel index mapping on even (Right-to-Left) and odd (Left-to-Right) rows matching `LedGrid_StatusStrip.kicad_sch` (`(0,9) -> 0`, `(0,0) -> 9`, `(1,0) -> 10`, `(1,9) -> 19`, `(7,9) -> 79`).
+*   **`test_LedProgressGrid_TenColumnProgressFill`**: Verifies 10-column progress fill and 4th-degree polynomial partial-pixel brightness math at 500, 1,000, 1,500, and 10,000 points across all 80 addressable pixels (including Row 7 Col 9 = index 79).
 
 ### 6.9 Example Test Cases: `FarkleWarningLights`
 *   **`test_Update_SetsCorrectColorsAndBrightness`**: Verifies that the component correctly sets NeoPixel colors and brightness based on player status (Active/Idle) and farkle count (0: White/Off, 1: Yellow, 2+: Red).

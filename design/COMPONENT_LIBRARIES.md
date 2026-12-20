@@ -67,12 +67,12 @@ The `FarkleWarningLights` component provides a system-wide visual map of every p
 ## 3. LedProgressGrid
 
 ### Purpose
-The `LedProgressGrid` component manages an 8x8 NeoPixel grid to display player scores as progress bars. It is a stateful UI component that handles player configuration, color assignments, custom row layouts, and animated effects like blinking.
+The `LedProgressGrid` component manages an 8x10 (80-LED) NeoPixel grid (8 player rows × 10 score columns) to display player scores as progress bars, dividing a standard 10,000-point Farkle game into clean 1,000-point increments per column. It is a stateful UI component that handles player configuration, color assignments, custom row layouts, and animated effects like blinking.
 
 ### API Design
 
 #### Setup & State Management
--   **`LedProgressGrid(uint8_t pin)`**: Constructor. Initializes the NeoPixel strip for a hardcoded 8x8 grid (64 pixels).
+-   **`LedProgressGrid(uint8_t pin)`**: Constructor. Initializes the NeoPixel strip for an 8x10 grid (`GRID_ROWS = 8`, `GRID_COLS = 10`, `GRID_NUM_PIXELS = 80`).
 -   **`void reset()`**: Resets the component to its initial state, clearing all player configurations and turning off all LEDs, preparing for a new game.
 -   **`int addPlayer(uint16_t hue)`**: Dynamically adds a player to the grid configuration.
     -   Assigns the given `hue` to the new player. The `GameState` is responsible for generating and providing this color.
@@ -86,24 +86,27 @@ The `LedProgressGrid` component manages an 8x8 NeoPixel grid to display player s
 
 -   **`void update(const std::vector<int>& scores, int currentPlayerIndex, int atRiskScore)`**: The primary method for rendering game scores during active gameplay. This should be called repeatedly in the main game loop.
     -   The `LedProgressGrid` internally calculates `maxScore` as the maximum of the `targetScore` and the highest potential score (banked + at-risk) among all players.
-    -   Displays `scores[playerIndex]` as solid progress bars for all players, using their assigned colors. The progress bar fills **uniformly across all assigned rows simultaneously**. For example, if a player is assigned 2 rows and has 50% of the max score, both rows should be 50% illuminated, rather than one row being full and the other empty.
+    -   Displays `scores[playerIndex]` as solid progress bars for all players, using their assigned colors. The progress bar fills **uniformly across all assigned rows simultaneously**. For example, if a player is assigned 2 rows and has 50% of the max score, both rows should be 50% illuminated (5 of 10 columns), rather than one row being full and the other empty.
     -   For the `currentPlayerIndex`:
         -   Their `scores[currentPlayerIndex]` (banked score) is shown as solid.
         -   Their `atRiskScore` is shown as a blinking extension to their progress bar, using half brightness and a 500ms on/off cycle.
 
 -   **`void clear()`**: Turns off all pixels on the grid.
--   **`int getMaxScore()`**: Returns the current internal `maxScore` used for scaling. Primarily used for testing.
+-   **`int getMaxScore() const`**: Returns the current internal `maxScore` used for scaling. Primarily used for testing.
+-   **`static int get_pixel_index(int row, int col)`**: Maps a logical `(row, col)` coordinate (`row` in `0..7`, `col` in `0..9`) to its physical serpentine NeoPixel index (`0..79`). Exposed publicly for unit test verification.
 
 ### Key Logic & Behavior
 -   **Player-Agnostic Core:** The `update()` method is designed to be called with game state, while player-specific configurations (hues, row mapping) are managed internally.
 -   **Dynamic Hue Assignment:** Colors are automatically generated and assigned using the golden ratio to ensure good visual distinction.
--   **Custom Row Mapping:** The component internally handles specific row assignments based on the total number of players:
+-   **Custom Row Mapping:** The component internally handles specific row assignments based on the total number of players (via `PlayerLayout` across the 8 player rows):
     -   **1 Player:** Uses rows 2, 3, 4, 5.
     -   **2 Players:** P1 uses rows 0, 1, 2; P2 uses rows 5, 6, 7.
     -   **3 Players:** P1 uses rows 0, 1; P2 uses rows 3, 4; P3 uses rows 6, 7.
     -   **4 Players:** P1 uses rows 0, 1; P2 uses rows 2, 3; P3 uses rows 4, 5; P4 uses rows 6, 7.
     -   **5-8 Players:** Each player gets one row, starting with Player 1 at row 0.
--   **Snaking Pixel Layout:** The underlying NeoPixel hardware is assumed to be wired in a snaking pattern, which is handled by the `get_pixel_index` helper.
+-   **Snaking (Serpentine) Pixel Layout:** The underlying 8x10 NeoPixel hardware (`LedGrid_StatusStrip.kicad_sch`, `LED1`–`LED80`) is wired in a serpentine chain handled by `get_pixel_index(row, col)`:
+    -   **Even rows (`0, 2, 4, 6`):** Flow **Right-to-Left** (`Col 9` → `Col 0`), index = `(row * GRID_COLS) + (GRID_COLS - 1 - col)` (e.g., `(0,9) -> 0`, `(0,0) -> 9`).
+    -   **Odd rows (`1, 3, 5, 7`):** Flow **Left-to-Right** (`Col 0` → `Col 9`), index = `(row * GRID_COLS) + col` (e.g., `(1,0) -> 10`, `(1,9) -> 19`, `(7,9) -> 79`).
 -   **Internal `maxScore` Calculation:** The `update` method calculates the effective `maxScore` for display scaling as `max(targetScore, max_potential_player_score)`. This ensures that the grid bounds expand when a player reaches or exceeds the target, providing clear visual feedback on the progress relative to the goal and the competition.
 -   **Non-Linear Brightness (Gamma Correction):** To align with human visual perception, the "remainder" pixel (the partially lit LED at the end of a bar) uses a 4th-degree polynomial brightness curve ($brightness = (2.7x^4 - 3.15x^3 + 1.2x^2 + 0.25x) \times max\_brightness$). This curve ($y'(0)=0.25$, $y'(1)=4$) ensures a slow increase at the low end to allow distinguishing small values, while ramping up significantly at the high end to account for the fact that a noticeable difference requires a larger absolute change when brightness is already high.
 -   **Blinking:** Blinking effects for at-risk scores and pending players are handled internally, using `millis()` for timing (500ms on/off cycle).

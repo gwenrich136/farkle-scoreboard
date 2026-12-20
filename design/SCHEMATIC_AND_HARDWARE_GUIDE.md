@@ -1,10 +1,10 @@
 > **Scope:** Provides a complete wiring guide, pin map, and power strategy for connecting all physical hardware components to the Arduino.
 > **Status:** **LIVE DOCUMENT (BREADBOARD / PINOUT REFERENCE)** - This file represents the logical Arduino Uno R4 WiFi pinout and hand-wired prototype guide.
-> **PCB Specification (`FarkleScorekeeper_v2`):** The Single Unified Main PCB architecture and complete KiCad schematic component/net reference (including the `TPS2595` eFuse, `LM66100DCKR` Uno 5V back-feed ideal diode, `AP2112K-3.3` + `74LVC245A` 3.3V LCD level shifter, `74AHCT244` 5V buffer, `1N5819` steering diodes `D1`–`D7`, and **88 SMD `WS2812B` LEDs** — upgraded from an `8×8` grid to an **`8×10` progress grid (`80` LEDs) + `1×8` Farkle strip (`8` LEDs)** so a 10,000-point game divides into clean 1,000-point columns) live in `design/pcb-design/MODULAR_PCB_PROPOSAL.md` (§10.1) and `design/pcb-design/SESSION_LOG.md` (Sessions 6–7). All Arduino Uno R4 WiFi pin assignments remain 100% identical between this guide and the PCB. *(Note: C++ firmware and software design docs still reference the prototype's `8×8` grid and will be updated to `8×10` at a later date.)*
+> **PCB Specification (`FarkleScorekeeper_v2`):** The Single Unified Main PCB architecture and complete KiCad schematic component/net reference (including the `TPS2595` eFuse, `LM66100DCKR` Uno 5V back-feed ideal diode, `AP2112K-3.3` + `74LVC245A` 3.3V LCD level shifter, `74AHCT244` 5V buffer, `1N5819` steering diodes `D1`–`D7`, and **88 SMD `WS2812B` LEDs** — upgraded from an `8×8` grid to an **`8×10` progress grid (`80` LEDs) + `1×8` Farkle strip (`8` LEDs)** so a 10,000-point game divides into clean 1,000-point columns) live in `design/pcb-design/MODULAR_PCB_PROPOSAL.md` (§10.1) and `design/pcb-design/SESSION_LOG.md` (Sessions 6–7). All Arduino Uno R4 WiFi pin assignments remain 100% identical between this guide and the PCB, and C++ firmware (`LedProgressGrid`: `GRID_ROWS = 8`, `GRID_COLS = 10`, `GRID_NUM_PIXELS = 80`) and software design docs are synced to the `8×10` grid.
 
 # **The "Retro Arduino" Farkle Scoreboard: Complete Wiring Guide**
 
-This guide covers the wiring for the **Arduino Uno R4 WiFi** to control the 15-digit display, 8x8 NeoPixel grid, LCD, Speaker, and input controls.
+This guide covers the wiring for the **Arduino Uno R4 WiFi** to control the 15-digit display, 8x10 NeoPixel grid, LCD, Speaker, and input controls.
 
 **Recommended Board:** Arduino Uno R4 WiFi
 
@@ -53,13 +53,13 @@ If you plan to run this on batteries, here is the math based on your usage (50% 
 
 ### **1\. Estimated Current Draw**
 
-* **NeoPixels (64 Total):**  
-  * At 50% usage (32 pixels lit) with mixed colors (avg 40mA/pixel): **\~1.28 Amps**  
+* **NeoPixels (80 Grid + 8 Status Strip = 88 Total):**  
+  * At 50% usage (44 pixels lit) with mixed colors at 50% firmware brightness (avg ~25mA/pixel): **\~1.10 Amps** (at full brightness ~40mA/pixel: **\~1.76 Amps**)  
 * **7-Segment Displays (15 Digits):**  
   * Driven by MAX7219 (Multiplexed): **\~0.30 Amps**  
 * **Arduino Uno R4 WiFi \+ LCD \+ Speaker:**  
   * Processor \+ WiFi \+ Sound: **\~0.25 Amps**  
-* **TOTAL DRAW:** **\~1.83 Amps** (Round up to **2.0A** for safety)
+* **TOTAL DRAW:** **\~1.65–2.31 Amps** (Use a **5V / 3A** USB-C source for headroom)
 
 ### **2\. Battery Recommendations**
 
@@ -109,7 +109,7 @@ graph TD
     end
 
     subgraph Components  
-    NEO\["8x8 NeoPixel Grid"\]  
+    NEO\["8x10 NeoPixel Grid"\]  
     MAX\["MAX7219 Score Displays"\]  
     LCD\["ST7789 IPS LCD (SPI)"\]  
     SPK\["MP3 Player + Speaker"\]  
@@ -200,7 +200,7 @@ Both the **Score Displays** and the **IPS LCD** share the hardware SPI clock and
 
 | Arduino Pin | Component | Function |
 | :---- | :---- | :---- |
-| **A0** | **8x8 LED Grid** | Visual scoring matrix. |
+| **A0** | **8x10 LED Grid** | Visual scoring matrix (8 player rows × 10 score columns, 80 LEDs). |
 | **A1** | **Status Strip** | Turn pointers & danger levels. |
 | **D0/D1** | **MP3 Module** | Serial1 UART for audio events. |
 

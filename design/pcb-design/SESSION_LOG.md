@@ -188,7 +188,7 @@
 3.  **Progress LED Matrix Upgraded from `8×8` (`64` LEDs) to `8×10` (`80` LEDs) (`LedGrid_StatusStrip.kicad_sch`, `FarkleScorekeeper.kicad_pcb`, `bom.csv`):**
     *   **Why:** When originally prototyping on a breadboard, Guillermo settled for an `8×8` matrix because pre-assembled NeoPixel boards only came in `8×8`. With a custom PCB where individual `WS2812B` LEDs are pick-and-placed, an **`8×10` grid (8 player rows × 10 progress LEDs per player)** allows a standard **10,000-point** Farkle game to divide into clean **1,000-point increments per LED column**.
     *   **Total `WS2812B` Count:** `80` progress grid LEDs (`LED1`–`LED80`, `R0..R7 × C0..C9`) + `8` Farkle warning strip LEDs (`LED81`–`LED88`, `Strip 0..7`) = **`88` `WS2812B` LEDs** (`C2843785` in `bom.csv`).
-    *   **⚠️ Note on Firmware & Software Design Docs:** This hardware upgrade intentionally creates a temporary inconsistency with the C++ firmware (`LedProgressGrid` / `GRID_LENGTH = 8`) and software design docs (`design/COMPONENT_LIBRARIES.md`, etc.). **We will update the C++ code and software design documentation to `8×10` at a later date.**
+    *   **Firmware & Software Design Doc Sync (Resolved):** At the time of Session 6, this hardware upgrade created a temporary inconsistency with the C++ firmware (`LedProgressGrid` / `GRID_LENGTH = 8`) and software design docs. **Resolved:** C++ firmware (`GRID_ROWS = 8`, `GRID_COLS = 10`, `GRID_NUM_PIXELS = 80`), component unit tests, and live software design docs (`COMPONENT_LIBRARIES.md`, `SCHEMATIC_AND_HARDWARE_GUIDE.md`, `TESTING_STRATEGY.md`, `HARDWARE_UPGRADE_MIGRATION_PLAN.md`) have now been updated to `8×10`.
 
 ---
 

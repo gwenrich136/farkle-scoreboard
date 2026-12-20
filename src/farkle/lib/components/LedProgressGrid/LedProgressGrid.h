@@ -7,6 +7,23 @@
 #include "PlayerLayout.h"
 #include "GameConstants.h"
 
+#define GRID_ROWS 8
+#define GRID_COLS 10
+#define GRID_NUM_PIXELS (GRID_ROWS * GRID_COLS)
+
+/**
+ * LedProgressGrid
+ *
+ * Stateful UI component that drives the 8x10 (80-LED) WS2812B serpentine
+ * NeoPixel progress grid to visualize player scores as horizontal progress bars.
+ *
+ * Responsibilities:
+ * - Manage player color (hue) assignments and map 1-8 players across 8 rows via PlayerLayout.
+ * - Map logical (row, col) coordinates to physical serpentine pixel indices (0..79).
+ * - Render banked and blinking at-risk scores across 10 columns with perceptual gamma correction.
+ * - Dynamically scale the display ceiling to max(targetScore, highestPotentialScore).
+ * - Cache rendered state to skip redundant NeoPixel bus updates.
+ */
 class LedProgressGrid {
 public:
   enum class DisplayMode {
@@ -57,6 +74,7 @@ public:
   void update(const int* scores, int playerCount, int currentPlayerIndex, int blinkingScore);
   void displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue);
   int getMaxScore() const { return _maxScore; }
+  static int get_pixel_index(int row, int col);
 
 private:
   Adafruit_NeoPixel _pixels;
@@ -70,7 +88,6 @@ private:
   State _lastState;
 
   void illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness = 255);
-  int get_pixel_index(int row, int col);
   int getRemainderBrightness(float remainder, int fullBrightness);
 
   bool shouldRefresh(const State& newState);
