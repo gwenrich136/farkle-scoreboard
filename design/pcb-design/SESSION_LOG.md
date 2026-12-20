@@ -210,10 +210,57 @@
     *   Added `LM66100` symbol (`FarkleScoreekeper_Stuff.kicad_sym`), placed `U_UNO1` in `FarkleScorekeeper.kicad_sch` (`VIN=+5V`, `VOUT=/+5V_UNO` → `J1.5`, `~CE=/+5V_UNO` per Figure 13 Always-ON RCB, `GND=GND`, `ST=GND`, `N/C=no_connect`), placed and routed `U_UNO1` on `F.Cu` at `(149.2, 94.4)` in `FarkleScorekeeper.kicad_pcb` (with `Reference` silkscreen clear of `C_MCU1` at relative `(0.7, -3.1)` and `0.15 mm` stroke), refilled all PCB zones, and added `C2869734` to `bom.csv`. *(Bench caveat: `74AHCT244` / `SN74HCT244DWR` lacks `Ioff`, so Uno GPIOs left HIGH during USB-only debugging can still leak ~mA into an unpowered `+5V` rail via input clamp/ESD diodes.)*
 4.  **Pre-Order Layout, Routing, BOM & Verification Completed (`0` ERC / `0` DRC Violations):**
     *   **Fixed `SW2` drill & pad size:** Updated `CustomKiCadLibrary.pretty/SW_Toggle_DPDT_PC_Pin_E-Switch_100DP1.kicad_mod` and `SW2` in `FarkleScorekeeper.kicad_pcb` to **`Ø1.85 mm`** drills, **`2.85 mm`** pads, and **`4.83 × 4.70 mm`** pin spacing.
-    *   **Bulk-fixed `120` legacy vias & drop-in BOM/schematic swaps:** Converted all `120` `0.6 / 0.4 mm` vias to `0.6 / 0.3 mm` (`0.150 mm` annular ring, auto-clearing the `hole_to_hole` via error), bumped `U_EFUSE1` refdes stroke `0.12 → 0.15 mm`, and updated BOM/schematic/PCB parts: `U_EFUSE1` → `TPS259531DSGR` (`C2155674`, auto-retry), `R_ILIM1` → `910R` (`C23264`, `~2.24 A`), `C_DVDT1` → `22nF` (`C21122`), `C_A2`/`C_D5`/`C_D6` → `10nF` (`C57112`), `U_BUF1` → `SN74AHCT244DWR` (`C2675568`), and `D_TVS1` → `C111248` (replaced invalid `C129528` after live LCSC stock check).
+    *   **Bulk-fixed `120` legacy vias & drop-in BOM/schematic swaps:** Converted all `120` `0.6 / 0.4 mm` vias to `0.6 / 0.3 mm` (`0.150 mm` annular ring, auto-clearing the `hole_to_hole` via error), bumped `U_EFUSE1` refdes stroke `0.12 → 0.15 mm`, and updated BOM/schematic/PCB parts: `U_EFUSE1` → `TPS259531DSGR` (`C2155674`, auto-retry), `R_ILIM1` → `910R` (`C23264`, `~2.24 A`), `C_DVDT1` → `100nF` (`C14663`, ~11.9 ms / ~0.56 A soft-start), `C_A2`/`C_D5`/`C_D6` → `10nF` (`C57112`), `U_BUF1` → `SN74AHCT244DWR` (`C2675568`), and `D_TVS1` → `C78423` (replaced invalid `C129528` after live LCSC stock check).
     *   **Cleared all `6` NPTH `hole_clearance` errors & upgraded `U_EFUSE1` copper/thermal layout:** Rerouted tracks clear of `Banked1`, `AtRiskScore1`, and `MH3`; moved `C_IN1` next to `U_EFUSE1` (`(36, 130)`); added thermal `GND` vias at pad 9; widened `U_EFUSE1` `OUT` exit (`0.6–0.8 mm`) and `Net-(U_MP3-VCC)` (`0.6 mm`).
     *   **Safety, decoupling, ground return & DFM polish:** Moved `R_EN1` (`10k`) before `J_SW1` in schematic and PCB so off-board switch wires cannot short unfused `/VCC_RAW`; added `C_SD1` (`100nF`, `C14663`, Qty `32 → 33`) next to `MC_A1`; opened `2.0 mm` and `2.3 mm` ground channels through the top `B.Cu` corridor with `24` `GND` stitching vias; placed 3 asymmetrical `F.Cu` fiducials (`FID1`–`FID3`, `Fiducial_1mm_Mask2mm`); added user-facing silkscreen (`+5V`/`GND` at `J_PWR1`, `PWR SW`, `SPK`, `ON`/`OFF` at `SW_MUTE1`, `Farkle Scoreboard v1.0`).
     *   **Final KiCad 10.0.5 CLI verification:** `kicad-cli sch erc` = **`0` violations**; `kicad-cli pcb drc --refill-zones --schematic-parity` = **`0` errors, `0` warnings, `0` unconnected items** (only the 3 expected board-only fiducials `FID1`–`FID3` in parity). Ready for JLCPCB Gerber/Drill/CPL export & 3D/SMT preview check.
+
+---
+
+## Session 8: 2026-12-06, Adversarial PCB Review, RC Debounce Resistors & Doc Sync
+
+**Participants:** Guillermo, Antigravity (AI).
+
+**Context:** Ran an end-to-end adversarial review of `hardware/kicad/FarkleScorekeeper/` against the design docs, custom footprints, physical reference photos, and C++ firmware, followed by native KiCad 10.0.5 ERC/DRC verification (`kicad-cli` exposed via `~/.local/bin/kicad-cli` wrapping the installed AppImage).
+
+**Decisions & Completed Work:**
+1.  **Native KiCad 10.0.5 ERC & DRC Confirmed Clean (Pre-Edit Baseline):**
+    *   `kicad-cli sch erc` = `0` errors, `0` warnings.
+    *   `kicad-cli pcb drc --schematic-parity` = `0` DRC violations, `0` unconnected pads (only the 3 expected PCB-only fiducials `FID1`–`FID3`).
+2.  **Added 5× `1kΩ` Series RC Filter Resistors (`FarkleScorekeeper.kicad_sch`, `bom.csv`):**
+    *   Added **`R_ENC_S1`**, **`R_ENC_S2`**, **`R_A2`**, **`R_D5`**, and **`R_D6`** (`1kΩ`, `0603`, `LCSC C21190`, Basic part — bumped BOM Qty `1 → 6`, zero extended fees) inline between the switch/pull-up nets (`/ENC_A_SW`, `/ENC_B_SW`, `/BUS_A2_SW`, `/BUS_D5_SW`, `/BUS_D6_SW`) and the MCU + `10nF` capacitor nodes (`/2`, `/*3`, `/A2`, `/*5`, `/*6`).
+    *   **Why `1kΩ` instead of `10kΩ`:** `ControlPad.cpp` enables `INPUT_PULLUP` on all 5 pins, and the Renesas RA4M1 internal pull-up `R_U` can be as low as `10kΩ` (`20kΩ` typ). A `10kΩ` series resistor would form a voltage divider giving `V_LOW = 1.67–2.50 V` (violating `V_IL max = 1.0 V`). `1kΩ` limits peak capacitor discharge to `5 mA` (half of Bourns `PEC11R`'s `10 mA` contact rating) while keeping `V_LOW ≤ 0.45 V` on the encoder and `≤ 0.73 V` worst-case (`0.45 V` typ) through the `B5819W` Schottky diodes on the button bus.
+    *   Verified updated schematic with `kicad-cli sch erc` (**`0` errors, `0` warnings**) and netlist export.
+    *   **Next (in KiCad PCB Editor):** Run `Update PCB from Schematic` (`F8`), place & route the 5 new `0603` resistors next to `C_ENC1`, `C_ENC2`, `C_A2`, `C_D5`, and `C_D6`, refill zones, and regenerate `jlcpcb_fab/`.
+3.  **Documentation Synced (`MODULAR_PCB_PROPOSAL.md`, `SESSION_LOG.md`):**
+    *   Fixed swapped `J2`/`J3` descriptions in `MODULAR_PCB_PROPOSAL.md` §10.1 (`J2 = Digital High 1×10`, `J3 = Analog 1×06`).
+    *   Corrected `C_DVDT1` (`100nF`, `C14663`) and `D_TVS1` (`C78423`) in `SESSION_LOG.md` Session 7 to match live schematic/PCB/BOM.
+    *   Documented `J_SPK1` cosmetic PCB value (`Speaker_4Ohm_3W` vs `8Ω 0.5W`), `MC_A1` upside-down mounting + `R_MISO1`/`C_SD1`, `R_SPI1`–`R_SPI3`, and the 5 new `1kΩ` series RC filter resistors.
+4.  **Open Pre-Order Items Tracked from Review:**
+    *   Regenerate stale `jlcpcb_fab/` Gerbers & CPL after routing the 5 new resistors.
+    *   Decide on `TD1` top-right M2 hole (`126.11, 78.50`) / `TD1.8` overlap with Uno R4 WiFi on `B.Cu`, and Uno barrel jack clearance (optionally desolder unused barrel jack or add spacer).
+    *   **Updated `R_ILIM1` to `750Ω` (`LCSC C23241`, Basic):** Standardized on a `≥3 A` USB-C power source (`I_LIM ≈ 2.71 A` typ, `~2.30–3.11 A` across `±15%` tolerance) in `FarkleScorekeeper.kicad_sch`, `FarkleScorekeeper.kicad_pcb`, `bom.csv`, and `MODULAR_PCB_PROPOSAL.md`.
+    *   **Fixed `5.08 mm` footprint bug on `Max2719Small.kicad_mod` & `FarkleScorekeeper.kicad_pcb`:** Physical tape-measure check (`5.6 cm`) + CAD image pixel audit of `max7219-small.png` revealed `Max2719Small` header spacing is `2.200"` (`55.88 mm`, headers at `X = 7.62 mm` and `63.50 mm`), NOT `2.400"` (`60.96 mm`, `5.08 mm` and `66.04 mm`). Updated `CustomKiCadLibrary.pretty/Max2719Small.kicad_mod` and both `Banked1`/`Opposition1` footprints in `FarkleScorekeeper.kicad_pcb`, trimmed the 9 horizontal `2.54 mm` track stubs, and verified with `kicad-cli pcb drc --refill-zones --schematic-parity` (**`0` DRC violations, `0` unconnected pads**). `Max2719Big` (`AtRiskScore1`) verified exact at `2.800"` (`71.12 mm`).
+    *   **Added `WIFI_BLE_ANTENNA_KEEPOUT` rule area (`F.Cu` + `B.Cu`):** Placed a `17.5 × 20.0 mm` copper-pour keep-out (`X = 118.0..135.5, Y = 61.0..81.0`) directly over the Arduino Uno R4 WiFi's `ESP32-S3-MINI-1` PCB antenna region (between USB-C and DC barrel jack) to reduce WiFi/BLE attenuation for future phone-upload features; verified with `kicad-cli pcb drc --refill-zones --schematic-parity` (**`0` DRC violations, `0` unconnected pads**).
+    *   **Verified `TD1` `BLK` current on bench (`0.18 mA`):** Measured `0.18 mA` in series on `BLK` with LCD lit (and LCD stays lit with `BLK` floating), confirming an onboard backlight driver transistor with pull-up — `U_LVL1` (`74LVC245A`, max `24 mA`) has >130× safety margin.
+    *   **Regenerated `jlcpcb_fab/` Production Package (`161` SMT parts, `0` ERC / `0` DRC) & Verified in JLCPCB 3D Preview:** Exported fresh Gerbers (`F/B Cu`, `Paste`, `Silkscreen`, `Mask`, `Edge.Cuts`, `.gbrjob`), Excellon drills (`PTH` + `NPTH`), `FarkleScorekeeper_Gerbers.zip`, `FarkleScorekeeper_BOM_JLCPCB.csv` (`161` SMT parts, individual rows for underscore-named designators to avoid JLCPCB's BOM parser quirk, including `R_ILIM1 = 750R / C23241` and 6× `1k / C21190`), and `FarkleScorekeeper_CPL_JLCPCB.csv` (`161` rows). Confirmed `161 / 161` BOM match on JLCPCB (Standard PCBA for `5050` `WS2812B` `C2843785`), visually verified all polarized parts in JLCPCB's 3D viewer, and synced the exact confirmed CPL rotations (`D1`–`D7` = `90°`, `D_TVS1` = `0°`, `U_EFUSE1` = `0°`) back into the repo. Ready for order!
+
+---
+
+## Session 9: 2026-12-19, v1.0 Bring-Up Errata Fixes (`U_MP3` Row Spacing & `SW_MUTE1` Underside Mount)
+
+**Participants:** Guillermo, Antigravity (AI).
+
+**Context:** Physical bring-up of the manufactured v1.0 PCB uncovered two mechanical layout improvements to bake into the KiCad files for any future revision (`v1.1`):
+
+1.  **Fixed `DFPlayer_Mini_DIP16` Row Spacing (`15.24 mm → 17.78 mm`, +2.54 mm):**
+    *   In Session 6, `CustomKiCadLibrary.pretty/DFPlayer_Mini_DIP16.kicad_mod` was drawn with standard 600-mil DIP-16 row spacing (`15.24 mm`), whereas physical DFPlayer Mini / `MP3-TF-16P` modules use **`17.78 mm` (`0.7"`)** row spacing.
+    *   *(v1.0 physical board workaround: populate only a single 8-pin female socket on Side 1 Pins 1–8 — which carries all 6 active signals `VCC`, `RX`, `TX`, `SPK_1`, `GND`, `SPK_2` — and leave Side 2 Pins 9–16 unpopulated with insulating tape/foam under the overhanging pins.)*
+    *   Updated `CustomKiCadLibrary.pretty/DFPlayer_Mini_DIP16.kicad_mod` and `U_MP3` in `FarkleScorekeeper.kicad_pcb` (Pads 9–16 moved from `X = 15.24 → 17.78 mm` local / `332.26 → 329.72 mm` world; outline/courtyard/SD-slot recentered at `8.89 mm`), and rerouted `Net-(U_MP3-VCC)` and `/MP3_TX_3V3` on `F.Cu` cleanly clear of Pad 16 `(329.72, 46.72)`.
+2.  **Flipped `SW_MUTE1` (`E-Switch EG2219`) to Underside (`B.Cu`):**
+    *   The right-angle slide switch body sat too tall on the front side (`F.Cu`), so `SW_MUTE1` was flipped to `B.Cu` at `(348.5, 126.5, -90°)` with the slider still protruding outward past the right board edge (`X = 356`).
+    *   Rerouted the two short `F.Cu` traces from `J_SPK1` (`Net-(J_SPK1-Pin_1)` and `Net-(J_SPK1-Pin_2)`) to Pads 1 & 4 at `Y = 126.5`, swapped the `F.SilkS` labels to **`ON` (top, `Y = 126.5`) / `OFF` (bottom, `Y = 136.5`)**, and updated `bom.csv` and `MODULAR_PCB_PROPOSAL.md` §10.1.
+3.  **Verification:** Ran `kicad-cli sch erc` (**`0` violations**) and `kicad-cli pcb drc --refill-zones --schematic-parity` (**`0` DRC violations, `0` unconnected items**, only the 3 expected PCB-only fiducials `FID1`–`FID3`). *(Note: run `B` / refill zones in KiCad PCB Editor and regenerate `jlcpcb_fab/` before ordering a future v1.1 spin.)*
 
 
 

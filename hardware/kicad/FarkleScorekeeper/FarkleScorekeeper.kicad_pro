@@ -61,12 +61,12 @@
           "hatch_smoothing_level": 0,
           "hatch_smoothing_value": 0.1,
           "hatch_thickness": 1.0,
-          "min_clearance": 0.508,
+          "min_clearance": 0.3,
           "min_island_area": 10.0,
-          "min_thickness": 0.25,
+          "min_thickness": 0.5,
           "pad_connection": 1,
           "remove_islands": 0,
-          "thermal_relief_gap": 0.5,
+          "thermal_relief_gap": 0.3,
           "thermal_relief_spoke_width": 0.5
         }
       },
@@ -694,7 +694,7 @@
         "uuid": "e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
       }
     ],
-    "used_designators": "J_SPK1,C_MP3_DEC1,J_PWR1,MC_A1,TD1-2,C_MP3_BULK1,SW_MUTE1,J_SW1,R1-3,C1-3,C_LCD1,U1-3,D1-10,SW1-9,CLEAR1,AtRiskScore1,C_MCU1,C_LDO_IN1,FARKLE1,Banked1,BANK1,Opposition1,RotaryEncoder1,C_LDO_OUT1",
+    "used_designators": "U1-3,D1-10,MC_A1,TD1-2,C_MP3_BULK1,SW_MUTE1,J_SW1,R1-3,C_LCD1,C1-3,C_LDO_OUT1,RotaryEncoder1,Opposition1,BANK1,C_MCU1,CLEAR1,AtRiskScore1,SW1-9,C_LDO_IN1,FARKLE1,Banked1,J_PWR1,C_MP3_DEC1,J_SPK1",
     "variants": []
   },
   "sheets": [

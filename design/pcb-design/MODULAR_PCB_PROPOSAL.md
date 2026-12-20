@@ -294,23 +294,24 @@ The complete schematic is captured in `hardware/kicad/FarkleScorekeeper/FarkleSc
 #### 1. Compute & Storage (`FarkleScorekeeper.kicad_sch`)
 | Ref | Part / Value | Role & Pin / Net Wiring |
 |:--|:--|:--|
-| **`J1`–`J4`** | Arduino Uno R4 WiFi Headers | **`J1` (Power):** `+5V_UNO` (Pin 5, protected via `U_UNO1` from `+5V`), `+3V3`, `GND` (`Pin 6`, `Pin 7`).<br>**`J2` (Analog):** `A0` (LED Grid), `A1` (Status Strip), `A2` (Button Bus Bit 0), `A3` (Latching Switch), `SDA/A4` (LCD CS), `SCL/A5` (LCD DC).<br>**`J3` (Digital High):** `8` (LCD BLK), `*9` (SD CS), `*10` (MAX7219 CS), `*11` (SPI MOSI), `12` (SPI MISO), `13` (SPI SCK), `GND`.<br>**`J4` (Digital Low):** `RX/0` (MP3 TX), `TX/1` (MP3 RX), `2`/`*3` (Encoder A/B), `4` (Encoder Push/Select), `*5` (Button Bus Bit 2), `*6` (Button Bus Bit 1), `7` (LCD RES). |
-| **`MC_A1`** | `MemoryCard_Adapter` (5V-native microSD) | `VCC` → `+5V`, `GND` → `GND`, `CS` → `*9`, `MOSI` → `*11`, `MISO` → `12`, `SCK` → `13`. |
+| **`J1`–`J4`** | Arduino Uno R4 WiFi Headers | **`J1` (Power, 1×08):** `+5V_UNO` (Pin 5, protected via `U_UNO1` from `+5V`), `+3V3`, `GND` (`Pin 6`, `Pin 7`).<br>**`J2` (Digital High, 1×10):** `8` (LCD BLK), `*9` (SD CS), `*10` (MAX7219 CS), `*11` (SPI MOSI), `12` (SPI MISO), `13` (SPI SCK), `GND`.<br>**`J3` (Analog, 1×06):** `A0` (LED Grid), `A1` (Status Strip), `A2` (Button Bus Bit 0), `A3` (Latching Switch), `SDA/A4` (LCD CS), `SCL/A5` (LCD DC).<br>**`J4` (Digital Low, 1×08):** `RX/0` (MP3 TX), `TX/1` (MP3 RX), `2`/`*3` (Encoder A/B), `4` (Encoder Push/Select), `*5` (Button Bus Bit 2), `*6` (Button Bus Bit 1), `7` (LCD RES). |
+| **`MC_A1`** | `MemoryCard_Adapter` (5V-native microSD) | Mounted face-down on `B.Cu` (right-angle pins bent straight upward): `VCC` → `+5V` (decoupled by `C_SD1` `100nF`), `GND` → `GND`, `CS` → `*9`, `MOSI` → `*11`, `MISO` → `/MISO_3V3` (`10kΩ` pull-up `R_MISO1` → `U_BUF1` `2A3`/`2Y3` → `12`), `SCK` → `13`. |
 
 #### 2. Power Entry, Protection & Decoupling (`FarkleScorekeeper.kicad_sch`)
 | Ref | Part / Value | Role & Pin / Net Wiring |
 |:--|:--|:--|
 | **`J_PWR`** | `Conn_01x02` (`USB_C_5V_IN`) | 2-pin 5.08mm PCB screw terminal block (`TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal`) for raw wires from the USB-C breakout / docked power bank (`VBUS_IN`, `GND`). |
 | **`J_SW`** | `Conn_01x02` (`PWR_SWITCH`) | 2-pin 5.08mm PCB screw terminal block to the panel-mounted SPST power rocker switch ([ProtoSupplies Miniature Rocker Switch SPST](https://protosupplies.com/product/miniature-rocker-switch-spst/)); switches the low-current (µA) eFuse `EN` line. |
-| **`D_TVS1`** | `SMBJ5.0A` (`D_SMB`) | Unidirectional 5V TVS protection diode across `VBUS_IN` and `GND` for ESD / hot-plug spikes. |
+| **`D_TVS1`** | `SMBJ5.0A` (`D_SMB`, `LCSC C78423`) | Unidirectional 5V TVS protection diode across `/VCC_RAW` and `GND` for ESD / hot-plug spikes. |
 | **`U_EFUSE1`** | `TPS259531DSGR` eFuse (`Texas_DSG0008A_WSON-8-1EP_2x2mm_P0.5mm_EP0.9x1.6mm`, `LCSC C2155674`) | Auto-retry variant: `IN` (Pins 3, 4) ← `/VCC_RAW`, `OUT` (Pin 5) → `+5V`, `GND` & exposed `PAD` (Pins 8, 9) → `GND`, `FLT` (Pin 6) → unconnected (no-connect). |
 | **`U_UNO1`** | `LM66100DCKR` Ideal Diode (`Package_TO_SOT_SMD:SOT-363_SC-70-6`, `LCSC C2869734`) | Uno 5V back-feed guard (Finding F8): `VIN` (Pin 1) ← `+5V`, `VOUT` (Pin 6) & `~CE` (Pin 3) → `+5V_UNO` (`J1.5`, Always-ON RCB per Fig. 13), `GND` (Pin 2) & `ST` (Pin 5) → `GND`, `N/C` (Pin 4) → no-connect. (`79 mΩ` typ = `~15–20 mV` drop; `0.2 µA` reverse leakage). |
-| **`C_IN1`** | `100nF` | Input decoupling capacitor on `/VCC_RAW` next to `U_EFUSE1`. |
-| **`R_EN1`, `R_EN2`** | `10kΩ`, `100kΩ` | `R_EN1` pulls `/EFUSE_EN_SW` (`J_SW` Pin 2) to `U_EFUSE1` `EN`; `R_EN2` pulls `U_EFUSE1` `EN` to `GND` (defaults OFF when switch is open). |
-| **`R_ILIM1`** | `910Ω` | Programs `U_EFUSE1` over-current limit (Pin 7 `ILIM` to `GND`) to ~2.24 A (`2000 / 910 + 0.04`), protecting a 2.4 A USB-A bank as well as 3 A USB-C PD sources. |
-| **`C_DVDT1`** | `22nF` | Programs `U_EFUSE1` soft-start ramp time (Pin 1 `DVDT` to `GND`, ~2.6 ms / `1.91 V/ms`). |
+| **`C_IN1`** | `100nF` (`LCSC C14663`) | Input decoupling capacitor on `/VCC_RAW` next to `U_EFUSE1`. |
+| **`R_EN1`, `R_EN2`** | `10kΩ`, `100kΩ` | `R_EN1` sits upstream of `J_SW1` (`10kΩ` from `/VCC_RAW` to `J_SW1.1`) so off-board switch leads cannot short unfused `/VCC_RAW`; `R_EN2` pulls `U_EFUSE1` `EN` to `GND` (defaults OFF when switch is open). |
+| **`R_ILIM1`** | `750Ω` (`LCSC C23241`, Basic) | Programs `U_EFUSE1` over-current limit (Pin 7 `ILIM` to `GND`) to ~2.71 A typ (`2000 / 750 + 0.04`, range ~2.30–3.11 A), sized for a `5V / 3A` USB-C power source with headroom for the 88-LED board. |
+| **`C_DVDT1`** | `100nF` (`LCSC C14663`) | Programs `U_EFUSE1` soft-start ramp time (Pin 1 `DVDT` to `GND`, ~11.9 ms / `0.42 V/ms`, keeping startup inrush ~0.56 A well below the `2.24 A` `R_ILIM1` ceiling). |
 | **`C1`** | `1000µF` Electrolytic | Main bulk reservoir capacitor across `+5V` and `GND` for LED current transients. |
-| **`C2`, `C_A2`, `C_D5`, `C_D6`** | `100nF` (`C2`), `10nF` (`C_A2`, `C_D5`, `C_D6`) | Local high-frequency decoupling across `+5V`/`GND` (`C2`) and 10nF button-bus noise filters on `A2`, `*5`, `*6` (Issue #80 filter, sized for fast chord release). |
+| **`C2`, `C_MCU1`** | `100nF` (`LCSC C14663`) | Local high-frequency decoupling across `+5V`/`GND` (`C2` at `AtRiskScore1`, `C_MCU1` near Uno header / `U_UNO1` input). |
+| **`R_A2`, `R_D5`, `R_D6`, `C_A2`, `C_D5`, `C_D6`** | `1kΩ` (`LCSC C21190`), `10nF` (`LCSC C57112`) | RC noise/debounce filters on the 3-bit button bus (`BUS_A2_SW`/`BUS_D5_SW`/`BUS_D6_SW` → `1kΩ` series → `A2`/`*5`/`*6` + `10nF` to `GND`). Limits peak switch-contact discharge current to `5 mA` while keeping `V_LOW ≤ 0.73 V` worst-case (`0.45 V` typ) against RA4M1 `V_IL = 1.0 V` with `INPUT_PULLUP` active. |
 
 #### 3. 3.3V LCD Level-Shifter & TextDisplay (`FarkleScorekeeper.kicad_sch`)
 | Ref | Part / Value | Role & Pin / Net Wiring |
@@ -324,7 +325,7 @@ The complete schematic is captured in `hardware/kicad/FarkleScorekeeper/FarkleSc
 #### 4. 5V Signal Buffer & 3× Score Displays (`FarkleScorekeeper.kicad_sch`)
 | Ref | Part / Value | Role & Pin / Net Wiring |
 |:--|:---|:--|
-| **`U_BUF1`** | `74AHCT244` | Octal 5V line driver / TTL-threshold up-shifter (`VCC` ← `+5V`, `1OE_N` & `2OE_N` ← `GND`).<br>• **`1A1`–`1A3` → `1Y1`–`1Y3`:** Buffers `*11`, `*10`, `13` → `MAX_DIN_5V`, `MAX_CS_5V`, `MAX_CLK_5V`.<br>• **`1A4`, `2A1` → `1Y4`, `2Y1`:** Buffers `A0`, `A1` → `LED_GRID_RAW`, `LED_STRIP_RAW`.<br>• **`2A2` → `2Y2`:** Shifts `MP3_TX_3V3` (3.3V from DFPlayer) up to a clean 5.0V for Arduino `RX/0`.<br>• Unused `2A3`, `2A4` tied to `GND`. |
+| **`U_BUF1`** | `74AHCT244` | Octal 5V line driver / TTL-threshold up-shifter (`VCC` ← `+5V`, `1OE_N` & `2OE_N` ← `GND`).<br>• **`1A1`–`1A3` → `1Y1`–`1Y3`:** Buffers `*11`, `*10`, `13` → `R_SPI1`–`R_SPI3` (`33Ω`) → `MAX_DIN_5V`, `MAX_CS_5V`, `MAX_CLK_5V`.<br>• **`1A4`, `2A1` → `1Y4`, `2Y1`:** Buffers `A0`, `A1` → `LED_GRID_RAW`, `LED_STRIP_RAW`.<br>• **`2A2` → `2Y2`:** Shifts `MP3_TX_3V3` (3.3V from DFPlayer) up to a clean 5.0V for Arduino `RX/0`.<br>• **`2A3` → `2Y3`:** Shifts `/MISO_3V3` (from `MC_A1`, pulled up by `R_MISO1` `10kΩ`) up to 5.0V for Arduino `12` (`SPI MISO`).<br>• Unused `2A4` tied to `GND`. |
 | **`C_BUF1`** | `100nF` Ceramic | Local decoupling capacitor for `U_BUF1` (`+5V` to `GND`). |
 | **`AtRiskScore`, `Banked`, `Opposition`** | `MAX2719_Adapter` (×3) | Powered by `+5V` and `GND`. `AtRiskScore` receives buffered `MAX_DIN_5V`, `MAX_CS_5V`, `MAX_CLK_5V`, and daisy-chains `D_OUT`/`CS_OUT`/`CLK_OUT` → `Banked` → `Opposition`. |
 
@@ -335,14 +336,15 @@ The complete schematic is captured in `hardware/kicad/FarkleScorekeeper/FarkleSc
 | **`R_RX1`, `R_RX2`** | `1kΩ`, `2kΩ` | Voltage divider stepping Arduino 5V `TX/1` down to 3.3V (`MP3_RX_3V3`) for `U_MP3` Pin 2 (`RX`). |
 | **`FB1`** | `60R@100MHz` Ferrite Bead (`BLM21PG600SN1D`) | Isolates `+5V_AUDIO` from `+5V` LED switching noise (Finding F11). |
 | **`C_MP3_BULK`, `C_MP3_DEC`** | `100µF`, `100nF` | Local power filtering on `+5V_AUDIO` right at `U_MP3`. |
-| **`SW_MUTE`** | `SW_DPDT_x2` (`E-Switch EG2219`) | Right-angle PCB-mount DPDT slide switch (`Button_Switch_THT:SW_E-Switch_EG2219_DPDT_Angled`) placed at the board edge, disconnecting both `SPK_1` and `SPK_2` differential speaker lines. |
-| **`J_SPK`** | `Conn_01x02` (`SPEAKER_8R`) | 2-pin 5.08mm PCB screw terminal block (`TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal`) for the raw 8Ω 0.5W speaker wires after `SW_MUTE`. |
+| **`SW_MUTE`** | `SW_DPDT_x2` (`E-Switch EG2219`) | Right-angle PCB-mount DPDT slide switch (`Button_Switch_THT:SW_E-Switch_EG2219_DPDT_Angled`) mounted on the underside (`B.Cu`) at the right board edge (slider pointing outward; `UP = ON`, `DOWN = OFF`), disconnecting both `SPK_1` and `SPK_2` differential speaker lines. |
+| **`J_SPK1`** | `Conn_01x02` (`SPEAKER_8R` / PCB value `Speaker_4Ohm_3W`) | 2-pin 5.08mm PCB screw terminal block (`TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal`) for the raw speaker wires after `SW_MUTE1` (physical speaker is 8Ω 0.5W; PCB footprint value `Speaker_4Ohm_3W` is cosmetic — DFPlayer Mini supports 4–8 Ω). |
 
 #### 6. Control Pad: Buttons, Steering Diodes & Rotary Encoder (`FarkleScorekeeper.kicad_sch`)
 | Ref | Part / Value | Role & Pin / Net Wiring |
 |:--|:--|:--|
-| **`RotaryEncoder`** | Bare `EC11` Encoder (`Bourns PEC11R-4220F-S0024`) | Direct PCB-mount 24-detent rotary encoder with push switch (`CustomKiCadLibrary:RotaryEncoder_Bourns_PEC11R-4xxxF-Sxxxx`, `13.2mm` mounting slots, `2.7×1.9mm` oval drills, `1.05mm` pin drills). `A` → `2`, `B` → `*3`, `S1` (push button) → `4`, `C`, `S2` & `MP` (shield) → `GND`. |
-| **`R_ENC1`, `R_ENC2`** | `10kΩ` (`0603`) | Pull-up resistors from `2` (`A`) and `*3` (`B`) to `+5V`, matching the `KY-040` module circuit so zero firmware changes are needed. |
+| **`RotaryEncoder1`** | Bare `EC11` Encoder (`Bourns PEC11R-4220F-S0024`) | Direct PCB-mount 24-detent rotary encoder with push switch (`CustomKiCadLibrary:RotaryEncoder_Bourns_PEC11R-4xxxF-Sxxxx`, `13.2mm` mounting slots, `2.7×1.9mm` oval drills, `1.05mm` pin drills). `A` → `/ENC_A_SW`, `B` → `/ENC_B_SW`, `S1` (push button) → `4`, `C`, `S2` & `MP` (shield) → `GND`. |
+| **`R_ENC1`, `R_ENC2`** | `10kΩ` (`0603`, `LCSC C25804`) | Pull-up resistors from `/ENC_A_SW` and `/ENC_B_SW` to `+5V`, matching the `KY-040` module circuit so zero firmware changes are needed. |
+| **`R_ENC_S1`, `R_ENC_S2`, `C_ENC1`, `C_ENC2`** | `1kΩ` (`LCSC C21190`), `10nF` (`LCSC C57112`) | Series RC debounce filters (`ENC_A_SW`/`ENC_B_SW` → `1kΩ` → Arduino `2`/`*3` + `10nF` to `GND`). Limits peak capacitor discharge through encoder contacts to `5 mA` (half of Bourns `PEC11R`'s `10 mA` contact rating) while keeping `V_LOW ≤ 0.45 V` worst-case (`0.24 V` typ) against RA4M1 `V_IL = 1.0 V` with `INPUT_PULLUP` active. |
 | **`SW2`** | `SW_DPDT_x2` (`E-Switch 100DP1T1B1M2QE`) | PCB-mount miniature bat toggle switch (`ON-ON`, through-hole PC pins, `CustomKiCadLibrary:SW_Toggle_DPDT_PC_Pin_E-Switch_100DP1`) for the "Total Score" display toggle (`Pin 2` → `A3`, `Pin 3` → `GND`). |
 | **`BANK`, `FARKLE`, `CLEAR`** | `SW_Push` (`Button_Switch_THT:SW_PUSH-12mm`) | 12×12mm tactile pushbuttons with colored caps ([ProtoSupplies 12mm Tactile](https://protosupplies.com/product/tactile-momentary-pushbutton-green-12mm/)), pulling `*5` (`100`), `*6` (`010`), and `A2` (`001`) directly to `GND`. |
 | **`+50`** | `SW_Push` (`SW_PUSH-12mm`) | Multi-bit 12mm button (`111`) pulling `*5`, `*6`, and `A2` to `GND` via 3 steering diodes (`D5`, `D6`, `D7`). |

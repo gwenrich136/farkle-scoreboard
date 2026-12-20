@@ -6987,7 +6987,7 @@
 	)
 	(wire
 		(pts
-			(xy 125.73 93.98) (xy 100.33 93.98)
+			(xy 113.03 93.98) (xy 100.33 93.98)
 		)
 		(stroke
 			(width 0)
@@ -7064,26 +7064,6 @@
 			(type solid)
 		)
 		(uuid "09480ba4-37da-45e3-b9fe-6beebf876349")
-	)
-	(wire
-		(pts
-			(xy 116.84 119.38) (xy 116.84 101.6)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "098b632d-ce71-4ff1-b888-5114336f1060")
-	)
-	(wire
-		(pts
-			(xy 97.79 121.92) (xy 119.38 121.92)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "09a4fb20-53b3-44bf-abc0-b0ba60dcf880")
 	)
 	(wire
 		(pts
@@ -7367,16 +7347,6 @@
 	)
 	(wire
 		(pts
-			(xy 148.59 91.44) (xy 148.59 118.11)
-		)
-		(stroke
-			(width 0)
-			(type solid)
-		)
-		(uuid "23ec0be1-d5ed-448a-8775-a5a6e662e2b3")
-	)
-	(wire
-		(pts
 			(xy 66.04 317.5) (xy 66.04 322.58)
 		)
 		(stroke
@@ -7477,23 +7447,13 @@
 	)
 	(wire
 		(pts
-			(xy 52.07 93.98) (xy 72.39 93.98)
+			(xy 59.69 93.98) (xy 72.39 93.98)
 		)
 		(stroke
 			(width 0)
 			(type solid)
 		)
 		(uuid "2ece4984-44a9-48e4-be48-c0c029be4303")
-	)
-	(wire
-		(pts
-			(xy 125.73 93.98) (xy 125.73 114.3)
-		)
-		(stroke
-			(width 0)
-			(type solid)
-		)
-		(uuid "2ef794df-b8ee-4139-8de5-c5b15fd2e3b2")
 	)
 	(wire
 		(pts
@@ -8547,16 +8507,6 @@
 	)
 	(wire
 		(pts
-			(xy 119.38 121.92) (xy 119.38 99.06)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "7cdae51f-5511-4a54-9d53-5e337c7323d3")
-	)
-	(wire
-		(pts
 			(xy 236.22 215.9) (xy 241.3 215.9)
 		)
 		(stroke
@@ -8647,7 +8597,7 @@
 	)
 	(wire
 		(pts
-			(xy 116.84 101.6) (xy 100.33 101.6)
+			(xy 113.03 101.6) (xy 100.33 101.6)
 		)
 		(stroke
 			(width 0)
@@ -8914,16 +8864,6 @@
 			(type default)
 		)
 		(uuid "9a3bcb66-5589-4f77-b38d-69f0a063cab7")
-	)
-	(wire
-		(pts
-			(xy 52.07 113.03) (xy 52.07 93.98)
-		)
-		(stroke
-			(width 0)
-			(type solid)
-		)
-		(uuid "9b066381-ac5a-42ee-808f-93920ebabddf")
 	)
 	(wire
 		(pts
@@ -9437,16 +9377,6 @@
 	)
 	(wire
 		(pts
-			(xy 100.33 119.38) (xy 116.84 119.38)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "c8aad772-ba07-48d8-913a-8ec4d43f6bb7")
-	)
-	(wire
-		(pts
 			(xy 58.42 294.64) (xy 68.58 294.64)
 		)
 		(stroke
@@ -9637,7 +9567,7 @@
 	)
 	(wire
 		(pts
-			(xy 119.38 99.06) (xy 100.33 99.06)
+			(xy 113.03 99.06) (xy 100.33 99.06)
 		)
 		(stroke
 			(width 0)
@@ -9947,7 +9877,7 @@
 	)
 	(wire
 		(pts
-			(xy 148.59 91.44) (xy 100.33 91.44)
+			(xy 113.03 91.44) (xy 100.33 91.44)
 		)
 		(stroke
 			(width 0)
@@ -10326,7 +10256,7 @@
 		(uuid "4af0b7fd-00ad-4766-9846-04e596e07d0a")
 	)
 	(label "MAX_CLK_5V"
-		(at 378.46 228.6 0)
+		(at 383.54 228.6 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -10356,7 +10286,7 @@
 		(uuid "54be04e4-fffa-4f7f-8a5f-d0de81314e8f")
 	)
 	(label "MAX_CS_5V"
-		(at 378.46 226.06 0)
+		(at 383.54 226.06 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -10575,7 +10505,7 @@
 		)
 		(uuid "ae2c9582-b445-44bd-b371-7fc74f6cf852")
 	)
-	(label "2"
+	(label "ENC_A_SW"
 		(at 83.82 156.21 0)
 		(effects
 			(font
@@ -10655,7 +10585,7 @@
 		)
 		(uuid "ccb58899-a82d-403c-b30b-ee351d622e9c")
 	)
-	(label "*3"
+	(label "ENC_B_SW"
 		(at 91.44 156.21 0)
 		(effects
 			(font
@@ -10666,7 +10596,7 @@
 		(uuid "cefdac78-cc31-4135-9df5-1f5b903e3be5")
 	)
 	(label "MAX_DIN_5V"
-		(at 378.46 223.52 0)
+		(at 383.54 223.52 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -15107,7 +15037,7 @@
 				)
 			)
 		)
-		(property "Value" "910R"
+		(property "Value" "750R"
 			(at 71.12 240.03 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19121,7 +19051,7 @@
 				)
 			)
 		)
-		(property "Value" "22nF"
+		(property "Value" "100nF"
 			(at 76.2 251.46 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20305,7 +20235,7 @@
 				)
 			)
 		)
-		(property "Description" "100nF 50V X7R ControlPad /*5 Decoupling Capacitor, LCSC C14663"
+		(property "Description" "10nF 50V X7R ControlPad /*5 RC Filter Capacitor, LCSC C57112"
 			(at 487.68 218.44 0)
 			(hide yes)
 			(show_name no)
@@ -20502,7 +20432,7 @@
 				)
 			)
 		)
-		(property "Description" "100nF 50V X7R ControlPad /*6 Decoupling Capacitor, LCSC C14663"
+		(property "Description" "10nF 50V X7R ControlPad /*6 RC Filter Capacitor, LCSC C57112"
 			(at 502.92 218.44 0)
 			(hide yes)
 			(show_name no)
@@ -21358,6 +21288,1211 @@
 			(project "FarkleScorekeeper"
 				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
 					(reference "#PWR460")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "2"
+		(at 68.58 148.59 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "a1f4c8d2-3b7e-49a1-8c5d-1e2f3a4b5c61")
+	)
+	(label "*3"
+		(at 76.2 148.59 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "b2e5d9c3-4c8f-4ab2-9d6e-2f3a4b5c6d72")
+	)
+	(symbol
+		(lib_id "Device:C_US")
+		(at 68.58 152.4 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "c3d6e0f4-5d9a-4bc3-ae7f-3a4b5c6d7e83")
+		(property "Reference" "C_ENC1"
+			(at 64.77 151.13 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "10nF"
+			(at 64.77 153.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 68.58 152.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 68.58 152.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "10nF Encoder A RC Debounce Capacitor"
+			(at 68.58 152.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d4e7f1a5-6eab-4cd4-bf80-4b5c6d7e8f94")
+		)
+		(pin "2"
+			(uuid "e5f8a2b6-7fbc-4de5-c091-5c6d7e8f9a05")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "C_ENC1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C_US")
+		(at 76.2 152.4 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "f6a9b3c7-80cd-4ef6-d1a2-6d7e8f9a0b16")
+		(property "Reference" "C_ENC2"
+			(at 72.39 151.13 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "10nF"
+			(at 72.39 153.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 76.2 152.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 76.2 152.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "10nF Encoder B RC Debounce Capacitor"
+			(at 76.2 152.4 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "07bac4d8-91de-4f07-e2b3-7e8f9a0b1c27")
+		)
+		(pin "2"
+			(uuid "18cbd5e9-a2ef-4018-f3c4-8f9a0b1c2d38")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "C_ENC2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 68.58 156.21 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "29dce6fa-b3f0-4129-a4d5-9a0b1c2d3e49")
+		(property "Reference" "#PWR461"
+			(at 68.58 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 68.58 160.02 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 68.58 156.21 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 68.58 156.21 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 68.58 156.21 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "3aedf70b-c401-423a-b5e6-ab1c2d3e4f5a")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "#PWR461")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 76.2 156.21 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "4bfe081c-d512-434b-c6f7-bc2d3e4f5a6b")
+		(property "Reference" "#PWR462"
+			(at 76.2 162.56 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 76.2 160.02 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 76.2 156.21 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 76.2 156.21 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 76.2 156.21 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "5c0f192d-e623-445c-d708-cd3e4f5a6b7c")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "#PWR462")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R_Small_US")
+		(at 381 223.52 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "6d1a2a3e-f734-456d-e819-de4f5a6b7c8d")
+		(property "Reference" "R_SPI1"
+			(at 381 221.5 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.0 1.0)
+				)
+			)
+		)
+		(property "Value" "33R"
+			(at 381 223.52 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.0 1.0)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 381 223.52 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 381 223.52 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "33 Ohm SPI MOSI Series Termination Resistor"
+			(at 381 223.52 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7e2b3b4f-0845-467e-f92a-ef5a6b7c8d9e")
+		)
+		(pin "2"
+			(uuid "8f3c4c50-1956-478f-a03b-f06b7c8d9eaf")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "R_SPI1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R_Small_US")
+		(at 381 226.06 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "904d5d61-2a67-4890-b14c-017c8d9eafb0")
+		(property "Reference" "R_SPI2"
+			(at 375 226.06 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.0 1.0)
+				)
+			)
+		)
+		(property "Value" "33R"
+			(at 381 226.06 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.0 1.0)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 381 226.06 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 381 226.06 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "33 Ohm SPI CS Series Termination Resistor"
+			(at 381 226.06 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "a15e6e72-3b78-49a1-c25d-128d9eafb0c1")
+		)
+		(pin "2"
+			(uuid "b26f7f83-4c89-4ab2-d36e-239eafb0c1d2")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "R_SPI2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R_Small_US")
+		(at 381 228.6 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "c3708094-5d9a-4bc3-e47f-34afb0c1d2e3")
+		(property "Reference" "R_SPI3"
+			(at 381 230.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.0 1.0)
+				)
+			)
+		)
+		(property "Value" "33R"
+			(at 381 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.0 1.0)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 381 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 381 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "33 Ohm SPI CLK Series Termination Resistor"
+			(at 381 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d48191a5-6eab-4cd4-f580-45b0c1d2e3f4")
+		)
+		(pin "2"
+			(uuid "e592a2b6-7fbc-4de5-a691-56c1d2e3f4a5")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "R_SPI3")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "ENC_A_SW"
+		(at 100.33 119.38 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "5215d20d-dc5a-433e-852e-7290280aa8b4")
+	)
+	(label "ENC_B_SW"
+		(at 97.79 121.92 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "bacfa3c2-f2d0-43d3-a1b1-d2688aa59b10")
+	)
+	(label "BUS_A2_SW"
+		(at 52.07 113.03 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "a5064ce9-ab1e-4ec5-ba8c-374306eed155")
+	)
+	(label "BUS_D5_SW"
+		(at 125.73 114.3 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "d36586ce-c710-44f0-9ea1-25ca88e0e104")
+	)
+	(label "BUS_D6_SW"
+		(at 148.59 118.11 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "077335e2-339d-40ec-af98-48888b6f4bd6")
+	)
+	(wire
+		(pts
+			(xy 68.58 138.43) (xy 68.58 140.97)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5722df89-e16f-4e34-94ef-2d37ffb82cdc")
+	)
+	(wire
+		(pts
+			(xy 68.58 146.05) (xy 68.58 148.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "82c60764-5da8-4901-a9cd-6578e852bc29")
+	)
+	(label "ENC_A_SW"
+		(at 68.58 138.43 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "a67d16c2-d333-490f-9566-66492ecd7c4d")
+	)
+	(symbol
+		(lib_id "Device:R_Small_US")
+		(at 68.58 143.51 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "5945a28f-25da-4ffb-99e1-c008d9943c47")
+		(property "Reference" "R_ENC_S1"
+			(at 66.04 142.24 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "1k"
+			(at 66.04 144.78 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 68.58 143.51 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 68.58 143.51 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1k Encoder A Series RC Debounce Resistor, LCSC C21190"
+			(at 68.58 143.51 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "eb9bbe18-d3c6-40d4-a037-8ad80ba32132")
+		)
+		(pin "2"
+			(uuid "f9f0b735-b461-4828-8e7b-dce9b8709aaa")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "R_ENC_S1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 76.2 138.43) (xy 76.2 140.97)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "01513895-8b33-4e65-8ef3-3172cd208070")
+	)
+	(wire
+		(pts
+			(xy 76.2 146.05) (xy 76.2 148.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "42ada1c3-3870-4120-90c8-e95880255218")
+	)
+	(label "ENC_B_SW"
+		(at 76.2 138.43 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "f6b7a3e7-49b1-427a-af02-e9ed588d6e03")
+	)
+	(symbol
+		(lib_id "Device:R_Small_US")
+		(at 76.2 143.51 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "1803183e-f878-4b85-9f2d-fc758ef3eddb")
+		(property "Reference" "R_ENC_S2"
+			(at 73.66 142.24 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "1k"
+			(at 73.66 144.78 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 76.2 143.51 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 76.2 143.51 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1k Encoder B Series RC Debounce Resistor, LCSC C21190"
+			(at 76.2 143.51 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "fee28561-3ed6-4067-95e6-45b85af1279f")
+		)
+		(pin "2"
+			(uuid "fe9eeb36-b496-4c85-b3b2-87d7860d5e5d")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "R_ENC_S2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 472.44 201.93) (xy 472.44 204.47)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0cf3efb7-81c6-4ad3-8325-ca344ba49fc6")
+	)
+	(wire
+		(pts
+			(xy 472.44 209.55) (xy 472.44 212.09)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b0d3db1b-aed6-497c-afc8-9d1abfde6fa0")
+	)
+	(junction
+		(at 472.44 212.09)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "7cde1a24-be0f-4530-82bd-b1f0ccc74481")
+	)
+	(label "BUS_A2_SW"
+		(at 472.44 201.93 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "6ddf2cb6-15b6-4e0e-a508-c83e5cc87e44")
+	)
+	(symbol
+		(lib_id "Device:R_Small_US")
+		(at 472.44 207.01 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "db42bac6-9cb6-4321-a42e-9a73d21202b7")
+		(property "Reference" "R_A2"
+			(at 469.9 205.74 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "1k"
+			(at 469.9 208.28 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 472.44 207.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 472.44 207.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1k ControlPad A2 Series RC Filter Resistor, LCSC C21190"
+			(at 472.44 207.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d34a4f43-8fad-4eff-9ade-f8bb62157a28")
+		)
+		(pin "2"
+			(uuid "48adf638-def2-4277-9fb2-a003dac8b8de")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "R_A2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 487.68 201.93) (xy 487.68 204.47)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8d2e48cb-8cae-47b1-a31f-691238cd3978")
+	)
+	(wire
+		(pts
+			(xy 487.68 209.55) (xy 487.68 212.09)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1e4871e1-b3ff-4afe-9484-92dc383c6a5e")
+	)
+	(junction
+		(at 487.68 212.09)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "85df76a5-e93b-4a68-92d5-fbd356d85edc")
+	)
+	(label "BUS_D5_SW"
+		(at 487.68 201.93 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "cef6e996-f5a3-49a2-8273-e6842a0a567e")
+	)
+	(symbol
+		(lib_id "Device:R_Small_US")
+		(at 487.68 207.01 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "b0b8baf9-2057-4d3e-ba8e-722931922b96")
+		(property "Reference" "R_D5"
+			(at 485.14 205.74 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "1k"
+			(at 485.14 208.28 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 487.68 207.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 487.68 207.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1k ControlPad *5 Series RC Filter Resistor, LCSC C21190"
+			(at 487.68 207.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "2d5ae7db-c558-4b71-9971-b8fe19ae93a4")
+		)
+		(pin "2"
+			(uuid "efbf388e-bbf2-426d-b48f-deffd1d8fb25")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "R_D5")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 502.92 201.93) (xy 502.92 204.47)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "bc76eadb-3407-4763-962a-f6a5daf31b74")
+	)
+	(wire
+		(pts
+			(xy 502.92 209.55) (xy 502.92 212.09)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d25db912-05a4-4c87-9347-2930a5748ae5")
+	)
+	(junction
+		(at 502.92 212.09)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "16c63f46-9b7e-4934-baa8-f01e8f5a90af")
+	)
+	(label "BUS_D6_SW"
+		(at 502.92 201.93 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "4fb62a79-2ddb-4fe4-9195-f1aba9311ecc")
+	)
+	(symbol
+		(lib_id "Device:R_Small_US")
+		(at 502.92 207.01 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "bc066697-c08e-4c04-bc7a-0a57caef60a9")
+		(property "Reference" "R_D6"
+			(at 500.38 205.74 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Value" "1k"
+			(at 500.38 208.28 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+			(at 502.92 207.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 502.92 207.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1k ControlPad *6 Series RC Filter Resistor, LCSC C21190"
+			(at 502.92 207.01 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "eedebeeb-03d1-4b17-a9b1-76c0a177e625")
+		)
+		(pin "2"
+			(uuid "50efd088-451a-4c09-8614-f48a9da076fd")
+		)
+		(instances
+			(project "FarkleScorekeeper"
+				(path "/e63e39d7-6ac0-4ffd-8aa3-1841a4541b55"
+					(reference "R_D6")
 					(unit 1)
 				)
 			)
