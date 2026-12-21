@@ -103,6 +103,6 @@ The `journal.bin` is an append-only file where every turn is recorded as a singl
     5. Deletes `sys/curr_id.txt`.
     6. Resets the internal `_activeGameId` to 0.
     This avoids the lack of atomic directory moves on SD libraries. The `completed` flag in `meta.jsn` provides resilience: if the process is interrupted between steps 3 and 4, the game can be identified as completed even if files exist in both directories.
-- **Recovery Flow:** If `sys/curr_id.txt` exists on boot, the `Game` should prompt to "Resume Game" via `StartupPhase`. Upon confirmation, it loads metadata from `meta.jsn` to restore player state and parses `journal.bin` to reconstruct scores and identify the next active player.
+- **Recovery Flow:** If `sys/curr_id.txt` exists on boot, the `Game` should prompt to "Resume Game" via `StartupPhase`. Upon confirmation, it loads metadata from `meta.jsn` to restore player state and parses `journal.bin` to reconstruct scores, restore whether the last round has started (from the last record's final-round flag), and identify the next active player.
 - **Self-Healing:** If `/sys/next_id.txt` is missing, the component scans both `/partial` and `/archive` for the highest existing ID and increments from there.
 - **Unified Read Path:** Both partial and archived games use the identical `meta.jsn` + `journal.bin` format. The same `loadGameMetadata()` and `replayGameJournal()` methods work for both, with only the base path (`/partial/` vs `/archive/`) differing.

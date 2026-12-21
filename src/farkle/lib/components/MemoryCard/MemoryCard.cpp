@@ -308,12 +308,15 @@ bool MemoryCard::replayGameJournal(GameState& state) {
         int      score       = record & 0xFFFFF;
         uint8_t  playerIdx   = (record >> 20) & 0xF;
         uint8_t  farkleCount = (record >> 24) & 0x3;
-        // bool     finalRound  = (record >> 26) & 0x1;
+        bool     finalRound  = (record >> 26) & 0x1;
         // bool     penalty     = (record >> 27) & 0x1;
 
         if (playerIdx < state.players.size()) {
             state.updatePlayerScore(playerIdx, score);
             state.players[playerIdx].farkle_count = farkleCount;
+            // Without this, a game resumed in the last round would give the first player to reach
+            // the target another turn.
+            state.finalRoundTriggered = finalRound;
             lastPlayerIndex = playerIdx;
         }
     }
