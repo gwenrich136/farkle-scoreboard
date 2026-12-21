@@ -1,0 +1,18 @@
+last_round_winner(scores: Int[1..8] where (all s in scores: s >= 0 and s <= 99999), target: Int where target >= 1000 and target <= 20000 and (any s in scores[0 .. 1]: s >= target)) -> Int
+	note "who wins once everybody else has had one last turn: scores in playing order, starting with the player who reached the target first; the answer is the winner's place in that order, from 0"
+	# The winner is one of the players.
+	out in positions(scores)
+
+	# Nobody has a higher score than the winner, so a player passed on the last turn loses without another turn.
+	all i in positions(scores): out in positions(scores) and scores[i] <= scores[out]
+
+	# When scores tie at the top, the one who got there first wins, alone.
+	all i in range(0, out): out in positions(scores) and scores[i] < scores[out]
+
+	e:
+		in: ([10000, 9000, 10400], 10000)
+		out: 2
+
+	e:
+		in: ([10400, 9000, 10400], 10000)
+		out: 0

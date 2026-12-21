@@ -1,0 +1,23 @@
+{
+ "after": [
+  "541c0e7684589b600ecaa212b7b52420228ab5d74962432d2051e130f546a54e"
+ ],
+ "by": {
+  "name": "Claude",
+  "type": "agent"
+ },
+ "decision": "be2851d53574c84cbd9c602b5e51933f5cf4986fce3524d2317cb4e7515cab18",
+ "file_hashes": {
+  "decisions/rules/last_round.cases.json": "2a4b8bea72a2470ab4f832c72716ede9e1e46e69f5f4b3266ca317190f73d972"
+ },
+ "files": [
+  "decisions/rules/last_round.cases.json"
+ ],
+ "how": "test",
+ "kind": "guard",
+ "on": "2026-12-17",
+ "spec": "decisions/rules/last_round.sur",
+ "spec_hash": "10dd7b41eb07e778d023116a550bf60f293975cee929467769fe0f1c22bbd3f1",
+ "test": "cd src/farkle && PLATFORMIO_BUILD_FLAGS=\"-std=gnu++17\" pio test -e native && PLATFORMIO_BUILD_FLAGS=\"-std=gnu++17\" pio test -e component_tests -f test_component_memory_card",
+ "v": 1
+}

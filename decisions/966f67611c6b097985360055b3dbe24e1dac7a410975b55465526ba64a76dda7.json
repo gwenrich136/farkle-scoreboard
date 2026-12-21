@@ -1,0 +1,29 @@
+{
+ "about": [
+  "src/farkle/src/phases/WaitingPhase.cpp",
+  "src/farkle/src/phases/PostGamePhase_V1.cpp"
+ ],
+ "after": [],
+ "by": {
+  "name": "Bennett",
+  "said": "Ana wins, she got there first",
+  "type": "person"
+ },
+ "case": "Ana 10,400 (crossed first), Bo 9,000, Cy 10,400 (caught up on the last turn): Ana wins.",
+ "choice": "the one who got there first, alone",
+ "gave_up": [
+  {
+   "option": "they share the win"
+  },
+  {
+   "option": "those two roll again",
+   "price": "until one leads"
+  }
+ ],
+ "guess": "those two roll again",
+ "guess_right": false,
+ "kind": "choice",
+ "on": "2026-12-17",
+ "question": "Two players tie at the top after the last turns. Who wins?",
+ "v": 1
+}
