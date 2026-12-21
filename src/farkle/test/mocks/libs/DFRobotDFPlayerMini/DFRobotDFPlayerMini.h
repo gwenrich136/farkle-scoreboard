@@ -5,8 +5,10 @@
 
 class DFRobotDFPlayerMini {
 public:
-    bool begin(MockSerial& serial) {
+    bool begin(MockSerial& serial, bool isACK = true, bool doReset = true) {
         begin_called = true;
+        ack_enabled = isACK;
+        reset_enabled = doReset;
         return true;
     }
 
@@ -30,6 +32,8 @@ public:
 
     // Mock verification
     bool begin_called = false;
+    bool ack_enabled = true;
+    bool reset_enabled = true;
     uint8_t current_volume = 0;
     int last_played_file = 0;
     bool stop_called = false;

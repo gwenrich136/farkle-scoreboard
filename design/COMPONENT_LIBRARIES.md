@@ -59,7 +59,8 @@ The `FarkleWarningLights` component provides a system-wide visual map of every p
     -   **0 Farkles**: **White** (Blinking player only; Idle/Solid players are **OFF**).
     -   **1 Farkle**: **Yellow** (Warning).
     -   **2+ Farkles**: **Red** (Danger).
--   **Hardware Optimization**: The component tracks the previous state and only calls `pixels.show()` when a value, current player, or blink state has changed.
+-   **Hardware Optimization**: The component tracks the previous state and only calls `showNeoPixels(_pixels)` when a value, current player, or blink state has changed.
+-   **RA4M1 NeoPixel Timing (`src/farkle/include/NeoPixelShow.h`)**: On Arduino Uno R4 WiFi (`ARDUINO_ARCH_RENESAS_UNO`), frames are transmitted via the shared `showNeoPixels()` helper instead of `Adafruit_NeoPixel::show()`. `Adafruit_NeoPixel`'s Renesas loop emits a ~417–458 ns `T0H` pulse that exceeds the `XL-5050RGBC-2812B` upper spec (410 ns), corrupting Bit 0 (`G7`) on the first LED of each chain (Issue #178). `showNeoPixels()` drives `POSR`/`PORR` with centered timings (~300 ns `T0H`, ~750 ns `T1H`, 1250 ns period) and an explicit 350 µs LOW reset while falling back to `strip.show()` on native unit tests.
 -   **Safety**: The strip is automatically cleared during `reset()`.
 
 ---
@@ -110,7 +111,7 @@ The `LedProgressGrid` component manages an 8x10 (80-LED) NeoPixel grid (8 player
 -   **Internal `maxScore` Calculation:** The `update` method calculates the effective `maxScore` for display scaling as `max(targetScore, max_potential_player_score)`. This ensures that the grid bounds expand when a player reaches or exceeds the target, providing clear visual feedback on the progress relative to the goal and the competition.
 -   **Non-Linear Brightness (Gamma Correction):** To align with human visual perception, the "remainder" pixel (the partially lit LED at the end of a bar) uses a 4th-degree polynomial brightness curve ($brightness = (2.7x^4 - 3.15x^3 + 1.2x^2 + 0.25x) \times max\_brightness$). This curve ($y'(0)=0.25$, $y'(1)=4$) ensures a slow increase at the low end to allow distinguishing small values, while ramping up significantly at the high end to account for the fact that a noticeable difference requires a larger absolute change when brightness is already high.
 -   **Blinking:** Blinking effects for at-risk scores and pending players are handled internally, using `millis()` for timing (500ms on/off cycle).
--   **Memory & Optimization:** To prevent unnecessary hardware communication, the component maintains a `State` "memory". It only calls `_pixels.show()` if the input state (scores, current player, at-risk score, or blink state) has changed since the last refresh. An internal `isDirty` flag within the `State` struct can be used to force a refresh after operations like `reset()` or `addPlayer()`.
+-   **Memory & Optimization:** To prevent unnecessary hardware communication, the component maintains a `State` "memory". It only calls `showNeoPixels(_pixels)` (see `src/farkle/include/NeoPixelShow.h` in Section 2 for the RA4M1 timing fix for Issue #178) if the input state (scores, current player, at-risk score, or blink state) has changed since the last refresh. An internal `isDirty` flag within the `State` struct can be used to force a refresh after operations like `reset()` or `addPlayer()`.
 
 ---
 
@@ -275,7 +276,7 @@ The `SoundPlayer` component provides a fire-and-forget interface for triggering 
 -   **`void stop()`**: Immediately stops any currently playing sound. Internally calls `dfPlayer.stop()`.
 
 ### Key Logic & Behavior
--   **Fire-and-Forget:** Phases call `play()` or `stop()` without needing to poll or manage playback state. The DFPlayer handles decoding and amplification autonomously.
+-   **Fire-and-Forget (ACK Disabled):** Phases call `play()` or `stop()` without needing to poll or manage playback state. `begin()` passes `isACK = false` (`DFPLAYER_USE_ACK`) to `DFRobotDFPlayerMini::begin()` so `sendStack()` never blocks waiting on `Serial1` RX replies (preventing `sendStack()` deadlocks on missed ACKs or unplugged hardware).
 -   **No Mute Awareness:** The software has no knowledge of the hardware mute switch state. Commands are sent regardless; silence is achieved purely by the DPDT switch disconnecting the speaker.
 -   **Volume:** Hardcoded via `dfPlayer.volume(20)` during `begin()`. The DFPlayer supports volume levels 0–30.
 -   **Startup Delay:** The DFPlayer module requires approximately 200ms after power-on before it can accept commands. The `begin()` method should account for this with a brief delay or retry logic.
