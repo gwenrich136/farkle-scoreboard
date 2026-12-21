@@ -1,0 +1,23 @@
+{
+ "after": [
+  "1ffe77c67f56721206fba91f410d99273214c77d7a152a0d6d18616a49ff4dbb"
+ ],
+ "by": {
+  "name": "Claude",
+  "type": "agent"
+ },
+ "decision": "966f67611c6b097985360055b3dbe24e1dac7a410975b55465526ba64a76dda7",
+ "file_hashes": {
+  "decisions/rules/last_round.cases.json": "2a4b8bea72a2470ab4f832c72716ede9e1e46e69f5f4b3266ca317190f73d972"
+ },
+ "files": [
+  "decisions/rules/last_round.cases.json"
+ ],
+ "how": "test",
+ "kind": "guard",
+ "on": "2026-12-17",
+ "spec": "decisions/rules/last_round.sur",
+ "spec_hash": "10dd7b41eb07e778d023116a550bf60f293975cee929467769fe0f1c22bbd3f1",
+ "test": "cd src/farkle && PLATFORMIO_BUILD_FLAGS=\"-std=gnu++17\" pio test -e native",
+ "v": 1
+}

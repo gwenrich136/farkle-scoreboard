@@ -1,0 +1,19 @@
+{
+ "about": [
+  "src/farkle/src/phases/WaitingPhase.cpp",
+  "src/farkle/src/phases/PenaltyFarklingPhase.cpp"
+ ],
+ "after": [
+  "c9f6317ca6699c289453c4d9d708be25017b40151724eb598d12d533a9bee233"
+ ],
+ "by": {
+  "name": "Claude",
+  "type": "agent"
+ },
+ "case": "Cy starts the last round. Bo has 2,500 and two farkles in a row, and farkles again: Bo ends on 1,500.",
+ "choice": "yes, the same as in any other round",
+ "kind": "choice",
+ "on": "2026-12-17",
+ "question": "Does the third-farkle penalty still apply in the last round?",
+ "v": 1
+}
