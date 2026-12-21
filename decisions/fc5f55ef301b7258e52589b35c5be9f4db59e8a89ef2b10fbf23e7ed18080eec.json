@@ -1,0 +1,27 @@
+{
+ "about": [
+  "src/farkle/src/phases/PenaltyFarklingPhase.cpp"
+ ],
+ "after": [
+  "be2851d53574c84cbd9c602b5e51933f5cf4986fce3524d2317cb4e7515cab18"
+ ],
+ "by": {
+  "name": "Bennett",
+  "said": "0",
+  "type": "person"
+ },
+ "case": "Bo has 600 and farkles for the third time in a row: Bo has 0.",
+ "choice": "the score goes to 0, never below",
+ "gave_up": [
+  {
+   "option": "-400",
+   "price": "Bo climbs back above zero, and the displays need to show negative scores"
+  }
+ ],
+ "guess": "0",
+ "guess_right": true,
+ "kind": "choice",
+ "on": "2026-12-17",
+ "question": "Three farkles in a row costs 1,000 points. What if the player has less than that?",
+ "v": 1
+}

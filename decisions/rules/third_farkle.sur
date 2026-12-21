@@ -1,0 +1,11 @@
+after_third_farkle(score: Int where score >= 0 and score <= 99999) -> Int
+	note "a player's score after farkling three times in a row"
+	# A player with 1,000 points or more loses exactly 1,000.
+	score >= 1000 -> out == score - 1000
+
+	# A player with less than 1,000 goes to 0, never below.
+	score < 1000 -> out == 0
+
+	e:
+		in: 600
+		out: 0

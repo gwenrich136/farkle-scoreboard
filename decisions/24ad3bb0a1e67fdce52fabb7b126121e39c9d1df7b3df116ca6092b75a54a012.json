@@ -1,0 +1,17 @@
+{
+ "about": [
+  "src/farkle/src/phases/WaitingPhase.cpp"
+ ],
+ "after": [
+  "b9b843d04aec64db225f386b0bf668077bc45a2af82410aa2ad3de3125e46e3c"
+ ],
+ "by": {
+  "name": "Claude",
+  "type": "agent"
+ },
+ "case": "Ana banks 10,000 by mistake and takes it back. Nobody is at the target, yet the score still blinks as if it were the last round.",
+ "kind": "finding",
+ "on": "2026-12-17",
+ "v": 1,
+ "what": "Taking back the turn that started the last round leaves the last-round signal on: the leading score keeps blinking, and the bell does not ring when somebody really reaches the target."
+}

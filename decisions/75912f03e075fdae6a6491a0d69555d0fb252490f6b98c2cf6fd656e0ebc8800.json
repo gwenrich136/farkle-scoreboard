@@ -1,0 +1,14 @@
+{
+ "after": [
+  "ab07b9948c21869f38c30ddafb68d1630ac294120628a84f7dc53c56513ad9c0"
+ ],
+ "by": {
+  "name": "Claude",
+  "type": "agent"
+ },
+ "finding": "b9b843d04aec64db225f386b0bf668077bc45a2af82410aa2ad3de3125e46e3c",
+ "how": "replayGameJournal restores the last-round flag from the journal; held by test_MemoryCard_ReplayGameJournal_RestoresLastRound",
+ "kind": "closed",
+ "on": "2026-12-17",
+ "v": 1
+}

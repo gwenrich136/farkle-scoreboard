@@ -1,0 +1,26 @@
+{
+ "about": [
+  "src/farkle/src/phases",
+  "src/farkle/lib/components/MemoryCard/MemoryCard.cpp"
+ ],
+ "after": [
+  "b0246b6b95c4a8b89cc6be12e472f85f9d1da7292ad6a2b5704a24337b4385ca"
+ ],
+ "asked": 3,
+ "bugs": 1,
+ "by": {
+  "name": "Claude",
+  "type": "agent"
+ },
+ "decided": 1,
+ "found": 11,
+ "guessed": 2,
+ "implied": 0,
+ "kind": "scan",
+ "noted": 5,
+ "on": "2026-12-17",
+ "principle": 0,
+ "set_aside": 0,
+ "unclear": 0,
+ "v": 1
+}
