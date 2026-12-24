@@ -44,7 +44,7 @@ This category handles user input for scoring, provides feedback through animatio
 *   **Implementation Details:**
     0.  **Reset Farkle Count:** The `onEnter()` method resets the current player's `farkle_count` to 0.
     1.  **Sound Effects:** Plays `SFX_BANKING` when entering the phase, and stops it when transitioning to `EndOfTurnPhase`.
-    1.  **Animate Score Transfer:** While `state.atRiskScore > 0`, run the time-based animation logic using `deltaTime` to incrementally move points from `state.atRiskScore` to the current player's banked score. Ignore all input during this stage.
+    1.  **Animate Score Transfer:** While `state.atRiskScore > 0`, run the time-based animation logic using `deltaTime` and `SCORE_ANIMATION_SPEED * state.settings.getAnimationSpeedMultiplier()` (`0.5×` Slow, `1.0×` Normal, `1.5×` Fast) to incrementally move points from `state.atRiskScore` to the current player's banked score. Ignore all input during this stage.
     2.  **Transition:** Once `state.atRiskScore == 0`, the animation is complete and returns `game.getPhase<EndOfTurnPhase>()`.
 
 ### FarklingPhase
@@ -52,7 +52,7 @@ This category handles user input for scoring, provides feedback through animatio
 *   **Defined in:** `src/farkle/include/phases/FarklingPhase.h` & `src/farkle/src/phases/FarklingPhase.cpp`
 *   **Implementation Details:**
     1.  **Increment Count:** The `onEnter()` method checks if `player.score > 0`. If true, it increments the `farkle_count`. If false (score is 0), the count is **not** incremented ("No Harm, No Foul").
-    2.  **Animate Score Loss:** The `update()` method runs a time-based animation to drain `state.atRiskScore` to 0. It ignores input during the animation.
+    2.  **Animate Score Loss:** The `update()` method runs a time-based animation using `FARKLE_DRAIN_SPEED * state.settings.getAnimationSpeedMultiplier()` to drain `state.atRiskScore` to 0. It ignores input during the animation.
     3.  **Transition:** Once `state.atRiskScore == 0`, the animation is complete and returns `game.getPhase<EndOfTurnPhase>()`.
 
 ### PenaltyFarklingPhase
@@ -65,8 +65,8 @@ This category handles user input for scoring, provides feedback through animatio
         *   Resets the player's `farkle_count` to 0 immediately.
         *   Initializes a phase-local timer/state for the animation sequence.
     2.  **3-Stage Animation (`update()`):**
-        *   **Stage 1: The Pain (0s - 5s):** No score changes. `atRisk` display is set to blink/flash. Warning lights alternate.
-        *   **Stage 2: The Drain:** `atRisk` display stops blinking. Values animate: `atRisk` goes up to 0, Banked score goes down. Warning lights continue alternating.
+        *   **Stage 1: The Pain (0s - 5s):** No score changes. `atRisk` display is set to blink/flash. Warning lights alternate. *(Fixed 5-second `PAIN_DURATION` — intentionally not scaled by `animSpeed` so the penalty siren and dramatic pause stay intact.)*
+        *   **Stage 2: The Drain:** `atRisk` display stops blinking. Values animate at `PENALTY_DRAIN_SPEED * state.settings.getAnimationSpeedMultiplier()`: `atRisk` goes up to 0, Banked score goes down. Warning lights continue alternating.
         *   **Stage 3: The Wait:** Animation complete. Warning lights turn OFF. Transitions to `EndOfTurnPhase`.
 
 ### EndOfTurnPhase

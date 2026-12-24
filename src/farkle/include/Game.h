@@ -8,6 +8,10 @@
 #include <type_traits>
 
 #include "phases/StartupPhase.h"
+#include "phases/SettingsMenuPhase.h"
+#include "phases/VolumeSettingsPhase.h"
+#include "phases/BrightnessSettingsPhase.h"
+#include "phases/AnimSpeedSettingsPhase.h"
 #include "phases/TargetScoreSelectionPhase.h"
 #include "phases/PlayerSelectionPhase.h"
 #include "phases/WaitingPhase.h"
@@ -36,6 +40,10 @@ public:
     template<typename T>
     T* getPhase() {
         if (std::is_same<T, StartupPhase>::value) return (T*)&phasePool.startup;
+        if (std::is_same<T, SettingsMenuPhase>::value) return (T*)&phasePool.settingsMenu;
+        if (std::is_same<T, VolumeSettingsPhase>::value) return (T*)&phasePool.volumeSettings;
+        if (std::is_same<T, BrightnessSettingsPhase>::value) return (T*)&phasePool.brightnessSettings;
+        if (std::is_same<T, AnimSpeedSettingsPhase>::value) return (T*)&phasePool.animSpeedSettings;
         if (std::is_same<T, TargetScoreSelectionPhase>::value) return (T*)&phasePool.targetScoreSelection;
         if (std::is_same<T, PlayerSelectionPhase>::value) return (T*)&phasePool.playerSelection;
         if (std::is_same<T, WaitingPhase>::value) return (T*)&phasePool.waiting;
@@ -52,6 +60,8 @@ public:
     void resetGame();
     void resumeGameDisplays();
     void setTargetScore(int target);
+    void applySettings(const Settings& settings);
+    void applyBrightnessScale(float scale);
     MemoryCard& getMemoryCard() { return memoryCard; }
     SoundPlayer& getSoundPlayer() { return soundPlayer; }
 
@@ -62,6 +72,10 @@ private:
 #endif
     struct PhasePool {
         StartupPhase startup;
+        SettingsMenuPhase settingsMenu;
+        VolumeSettingsPhase volumeSettings;
+        BrightnessSettingsPhase brightnessSettings;
+        AnimSpeedSettingsPhase animSpeedSettings;
         TargetScoreSelectionPhase targetScoreSelection;
         PlayerSelectionPhase playerSelection;
         WaitingPhase waiting;

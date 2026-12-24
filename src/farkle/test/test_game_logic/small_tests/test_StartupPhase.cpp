@@ -53,17 +53,35 @@ void test_StartupPhase_Resume_InitialState() {
     TEST_ASSERT_EQUAL_STRING("Resume Game", game.textDisplay.captured_item.c_str());
 }
 
-// Verifies navigating the resume menu
+#define STARTUP_STEP_FORWARD 1
+#define STARTUP_STEP_BACKWARD -1
+#define STARTUP_STEP_MULTI_FORWARD 2
+#define STARTUP_STEP_MULTI_BACKWARD -2
+
+// Verifies navigating the resume menu across Resume Game, New Game, and Settings with single and multi-tick wrap-around.
 void test_StartupPhase_Resume_Navigation() {
     Game game;
     game.getMemoryCard().mock_hasActiveGame_result = true;
     game.setup();
 
-    simulateRotation(game, 1);
+    simulateRotation(game, STARTUP_STEP_FORWARD);
     TEST_ASSERT_EQUAL_STRING("New Game", game.textDisplay.captured_item.c_str());
 
-    simulateRotation(game, -1);
+    simulateRotation(game, STARTUP_STEP_FORWARD);
+    TEST_ASSERT_EQUAL_STRING("Settings", game.textDisplay.captured_item.c_str());
+
+    simulateRotation(game, STARTUP_STEP_FORWARD);
     TEST_ASSERT_EQUAL_STRING("Resume Game", game.textDisplay.captured_item.c_str());
+
+    simulateRotation(game, STARTUP_STEP_BACKWARD);
+    TEST_ASSERT_EQUAL_STRING("Settings", game.textDisplay.captured_item.c_str());
+
+    // Multi-tick delta wraps accurately by 2 slots (Settings -> New Game -> Resume Game)
+    simulateRotation(game, STARTUP_STEP_MULTI_FORWARD);
+    TEST_ASSERT_EQUAL_STRING("New Game", game.textDisplay.captured_item.c_str());
+
+    simulateRotation(game, STARTUP_STEP_MULTI_BACKWARD);
+    TEST_ASSERT_EQUAL_STRING("Settings", game.textDisplay.captured_item.c_str());
 }
 
 // Verifies resuming an active game correctly transitions and loads
@@ -163,6 +181,40 @@ void test_StartupPhase_ResumeGameSound() {
     TEST_ASSERT_EQUAL_INT(SFX_RESUME_GAME, game.soundPlayer.last_played_effect);
 }
 
+// Verifies "Settings" is accessible from StartupPhase both with and without an active game,
+// clears the progress grid, and transitions to SettingsMenuPhase on SELECT.
+void test_StartupPhase_SettingsOption_Navigation() {
+    // Case 1: No active game (New Game -> Settings)
+    Game gameNoActive;
+    gameNoActive.getMemoryCard().mock_hasActiveGame_result = false;
+    gameNoActive.setup();
+    gameNoActive.grid.was_cleared = false;
+
+    simulateRotation(gameNoActive, STARTUP_STEP_FORWARD);
+    TEST_ASSERT_EQUAL_STRING("Farkle!", gameNoActive.textDisplay.captured_title.c_str());
+    TEST_ASSERT_EQUAL_STRING("Settings", gameNoActive.textDisplay.captured_item.c_str());
+    TEST_ASSERT_TRUE(gameNoActive.grid.was_cleared);
+
+    simulateButtonPress(gameNoActive, ButtonAction::SELECT);
+    TEST_ASSERT_EQUAL_STRING("Settings", gameNoActive.textDisplay.captured_title.c_str());
+    TEST_ASSERT_EQUAL_STRING("Volume", gameNoActive.textDisplay.captured_item.c_str());
+
+    // Case 2: Active game present (Resume Game -> backward wrap -> Settings)
+    Game gameWithActive;
+    gameWithActive.getMemoryCard().mock_hasActiveGame_result = true;
+    gameWithActive.setup();
+    gameWithActive.grid.was_cleared = false;
+
+    simulateRotation(gameWithActive, STARTUP_STEP_BACKWARD);
+    TEST_ASSERT_EQUAL_STRING("Farkle!", gameWithActive.textDisplay.captured_title.c_str());
+    TEST_ASSERT_EQUAL_STRING("Settings", gameWithActive.textDisplay.captured_item.c_str());
+    TEST_ASSERT_TRUE(gameWithActive.grid.was_cleared);
+
+    simulateButtonPress(gameWithActive, ButtonAction::SELECT);
+    TEST_ASSERT_EQUAL_STRING("Settings", gameWithActive.textDisplay.captured_title.c_str());
+    TEST_ASSERT_EQUAL_STRING("Volume", gameWithActive.textDisplay.captured_item.c_str());
+}
+
 void run_startup_phase_tests() {
     RUN_TEST(test_StartupPhase_InitialState);
     RUN_TEST(test_StartupPhase_Transition);
@@ -175,4 +227,5 @@ void run_startup_phase_tests() {
     RUN_TEST(test_StartupPhase_Resume_FallbackOnFailure);
     RUN_TEST(test_StartupPhase_NewGameSound);
     RUN_TEST(test_StartupPhase_ResumeGameSound);
+    RUN_TEST(test_StartupPhase_SettingsOption_Navigation);
 }

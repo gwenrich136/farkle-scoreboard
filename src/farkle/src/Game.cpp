@@ -42,8 +42,12 @@ void Game::setup() {
     Serial.println("GAME: Init MemoryCard...");
     memoryCard.begin();
 
+    Serial.println("GAME: Loading Settings...");
+    memoryCard.loadSettings(state.settings);
+    applyBrightnessScale(state.settings.getBrightnessScale());
+
     Serial.println("GAME: Init SoundPlayer...");
-    soundPlayer.begin();
+    soundPlayer.begin(state.settings.getDfPlayerVolume());
 
     // 2. Reset Game to clean state
     resetGame();
@@ -116,4 +120,15 @@ void Game::setTargetScore(int target) {
     state.targetScore = target;
     grid.setTargetScore(target);
     scoreDisplay.print_number(target, ScoreDisplay::DisplayType::COMPETITION_SCORE);
+}
+
+void Game::applyBrightnessScale(float scale) {
+    scoreDisplay.setBrightnessScale(scale);
+    grid.setBrightnessScale(scale);
+    farkleLights.setBrightnessScale(scale);
+}
+
+void Game::applySettings(const Settings& settings) {
+    soundPlayer.setVolume(settings.getDfPlayerVolume());
+    applyBrightnessScale(settings.getBrightnessScale());
 }

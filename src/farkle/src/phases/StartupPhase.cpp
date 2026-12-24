@@ -12,6 +12,7 @@ void StartupPhase::populateOptions(Game& game) {
         _options.push_back(StartupOption::RESUME_GAME);
     }
     _options.push_back(StartupOption::NEW_GAME);
+    _options.push_back(StartupOption::SETTINGS);
 }
 
 StartupOption StartupPhase::getSelectedOption() const {
@@ -41,33 +42,36 @@ GamePhase* StartupPhase::launchStartNewGame(Game& game, GameState& state) {
 }
 
 GamePhase* StartupPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
-    if (_options.size() > 1) {
-        if (input.rotationDelta > 0) {
-            _selectionIndex = (_selectionIndex + 1) % _options.size();
-        } else if (input.rotationDelta < 0) {
-            _selectionIndex = (_selectionIndex - 1 + _options.size()) % _options.size();
-        }
-    } else {
-        _selectionIndex = 0;
-    }
-
     if (input.action == ButtonAction::SELECT) {
         switch (getSelectedOption()) {
             case StartupOption::RESUME_GAME:
                 return launchResumeGame(game, state);
+            case StartupOption::SETTINGS:
+                return game.getPhase<SettingsMenuPhase>();
             case StartupOption::NEW_GAME:
             default:
                 return launchStartNewGame(game, state);
         }
     }
 
+    if (input.action == ButtonAction::NONE && input.rotationDelta != 0) {
+        _selectionIndex = wrapIndex(_selectionIndex, input.rotationDelta, static_cast<int>(_options.size()));
+    }
+
     return this;
+}
+
+void StartupPhase::updateProgressGrid(const GameState& state, const Displays& displays) {
+    displays.grid.clear();
 }
 
 void StartupPhase::updateTextDisplay(const GameState& state, const Displays& displays) {
     switch (getSelectedOption()) {
         case StartupOption::RESUME_GAME:
             displays.textDisplay.printSelectionScreen("Farkle!", "Resume Game");
+            break;
+        case StartupOption::SETTINGS:
+            displays.textDisplay.printSelectionScreen("Farkle!", "Settings");
             break;
         case StartupOption::NEW_GAME:
         default:

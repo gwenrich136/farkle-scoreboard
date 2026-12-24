@@ -13,7 +13,8 @@ void BankingPhase::onEnter(Game& game, GameState& state) {
 GamePhase* BankingPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     // 1. Perform Animation
     if (state.atRiskScore > 0) {
-        scoreMoveAccumulator += (SCORE_ANIMATION_SPEED * deltaTime);
+        float speed = SCORE_ANIMATION_SPEED * state.settings.getAnimationSpeedMultiplier();
+        scoreMoveAccumulator += (speed * deltaTime);
         int pointsToMove = (int)scoreMoveAccumulator;
         
         if (pointsToMove > 0) {

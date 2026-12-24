@@ -1,12 +1,29 @@
 #include "FarkleWarningLights.h"
+#include "BrightnessScale.h"
 #include "NeoPixelShow.h"
 
 #define NUM_LEDS 8
+#define STANDARD_BRIGHTNESS 128
+#define PAIN_BRIGHTNESS 255
 
 FarkleWarningLights::FarkleWarningLights(int pin)
-  : _pixels(NUM_LEDS, pin, NEO_GRB + NEO_KHZ800)
+  : _pixels(NUM_LEDS, pin, NEO_GRB + NEO_KHZ800),
+    _brightnessScale(BRIGHTNESS_SCALE_MAX)
 {
     _lastState.isDirty = true;
+}
+
+void FarkleWarningLights::setBrightnessScale(float scale) {
+    float clamped = clampBrightnessScale(scale);
+    if (clamped == _brightnessScale) {
+        return;
+    }
+    _brightnessScale = clamped;
+    _lastState.isDirty = true;
+}
+
+uint8_t FarkleWarningLights::getScaledBrightness(uint8_t baseBrightness) const {
+    return scaleBrightnessByte(baseBrightness, _brightnessScale);
 }
 
 void FarkleWarningLights::begin() {
@@ -53,8 +70,8 @@ void FarkleWarningLights::update(const int* farkleCounts, int playerCount, int b
 
         uint32_t color = 0;
 
-        // Brightness for all active LEDs is now 50% (128)
-        uint8_t brightness = 128;
+        // Brightness for all active LEDs is 50% (128), scaled by global brightness setting.
+        uint8_t brightness = getScaledBrightness(STANDARD_BRIGHTNESS);
 
         if (isActive) {
             // Active Player (Blinking Turn Indicator)
@@ -126,8 +143,9 @@ void FarkleWarningLights::alternate(int currentPlayerIndex, int playerCount) {
         hue = map(time, 900, 1000, 10922, 0);
     }
 
-    // Use Full brightness (255) for the "Pain" animation
-    uint32_t color = _pixels.ColorHSV(hue, 255, 255);
+    // Use Full brightness (255) for the "Pain" animation, scaled by global brightness setting.
+    uint8_t brightness = getScaledBrightness(PAIN_BRIGHTNESS);
+    uint32_t color = _pixels.ColorHSV(hue, 255, brightness);
 
     // Light up current player
     PlayerRows rows = PlayerLayout::getMapping(playerCount, currentPlayerIndex);

@@ -12,7 +12,8 @@ The SD card is organized into three main areas: system configuration, the global
 /players.csv               # Global pool of player names and their play frequencies
 /sys/
     ├── next_id.txt        # 8-digit decimal ID for the next game (e.g., 00000042)
-    └── curr_id.txt        # 8-digit decimal ID of the current un-finalized game
+    ├── curr_id.txt        # 8-digit decimal ID of the current un-finalized game
+    └── settings.jsn       # Global device settings (volume, brightness, animSpeed)
 /partial/                  # Folders for games currently in progress
     └── [ID]/              # e.g., /partial/00000042/
         ├── meta.jsn       # Game configuration (Target, Players, Hues, completed flag)
@@ -31,6 +32,28 @@ The SD card is organized into three main areas: system configuration, the global
 - **Constraints:** Max 50 records. Name must be max 12 characters. Frequency is an unsigned integer.
 - **Sorting:** The `MemoryCard` loads these into a fixed-size RAM buffer and sorts them in descending order based on `Frequency` so that the most frequently played names appear first.
 - **Indexing:** While in the selection phase, the system uses a `PlayerState` enum (`AVAILABLE`, `SELECTED`, `UNUSED`, `DELETED`) rather than manipulating the pool index to support reserving and skipping names easily.
+
+---
+
+## 2.5 Global Device Settings (`/sys/settings.jsn`)
+Stores persistent user preferences that apply globally across all new and resumed games. Uses the `.jsn` extension to satisfy FAT32 8.3 filename limits (`settings` = 8 chars, `jsn` = 3 chars) and is parsed/serialized with `ArduinoJson`.
+
+**Schema & Defaults:**
+```json
+{
+  "volume": 7,
+  "brightness": 11,
+  "animSpeed": 1
+}
+```
+
+| Field | Type | Valid Range | Default | Meaning |
+| :--- | :--- | :--- | :--- | :--- |
+| **`volume`** | `uint8_t` | `1`–`11` | `7` | Linearly mapped to DFPlayer volume `3`–`30` (`(volume * 30 + 5) / 11`; `7` → `19`, `11` → `30`). |
+| **`brightness`** | `uint8_t` | `1`–`11` | `11` | Linear scale `brightness / 11.0f` (`[1/11, 1.0f]`, within components' `[0.0f, 1.0f]` contract) applied to `ScoreDisplay`, `LedProgressGrid`, and `FarkleWarningLights`. `TextDisplayV2` is unaffected. |
+| **`animSpeed`** | `uint8_t` | `0`–`2` | `1` | `0` = `Slow` (`0.5×`), `1` = `Normal` (`1.0×`), `2` = `Fast` (`1.5×`) multiplier for score-drain animations. |
+
+- **Missing / Corrupt / Partial Fallback & Safe Writes:** On boot (`MemoryCard::loadSettings()`), if SD initialization failed (`_sdAvailable == false`), the method returns `false` with defaults without touching the SD card. If `/sys/settings.jsn` is missing, fails to parse, or is not a JSON object (e.g., `[]`), the system falls back to defaults, rewrites `/sys/settings.jsn` via a temp file (`/sys/settings.tmp`), and returns `false`. Valid JSON objects retain defaults for missing, wrong-typed, or float keys, clamp integer fields to valid ranges, and return `true`. `saveSettings()` checks `SD.mkdir("/sys")`, writes and verifies `/sys/settings.tmp` before replacing `/sys/settings.jsn`, so a failed write never wipes a valid existing file.
 
 ---
 

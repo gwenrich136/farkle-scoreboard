@@ -47,7 +47,8 @@ The `FarkleWarningLights` component provides a system-wide visual map of every p
     -   `playerCount`: Total number of active players.
     -   `blinkingPlayerIndex`: The index of the player who should receive the blinking "turn indicator" treatment. Pass `-1` if no player should blink (e.g., during banking or farkling animations).
     -   `isBlinking`: A flag (synced with the 500ms global timer) that toggles the blinking player's LED.
--   **`void alternate(int currentPlayerIndex)`**: Triggers the alternating Yellow/Red "Pain" animation for the specified player (used during `PenaltyFarklingPhase`).
+-   **`void alternate(int currentPlayerIndex, int playerCount)`**: Triggers the alternating Yellow/Red "Pain" animation for the specified player (used during `PenaltyFarklingPhase`).
+-   **`void setBrightnessScale(float scale)`**: Sets a brightness multiplier (`0.0f <= scale <= 1.0f`, default `1.0f`; `0.0f` turns LEDs off, positive outputs are clamped to `>= 1`) using the shared `src/farkle/include/BrightnessScale.h` helper, applied to active/idle brightness (`128`) and penalty pain brightness (`255`). Short-circuits if the clamped scale is unchanged; otherwise invalidates the state cache so the next update refreshes hardware.
 
 ### Key Logic & Behavior
 -   **Visual Hierarchy**:
@@ -93,6 +94,8 @@ The `LedProgressGrid` component manages an 8x10 (80-LED) NeoPixel grid (8 player
         -   Their `atRiskScore` is shown as a blinking extension to their progress bar, using half brightness and a 500ms on/off cycle.
 
 -   **`void clear()`**: Turns off all pixels on the grid.
+-   **`void setBrightnessScale(float scale)`**: Sets a brightness multiplier (`0.0f <= scale <= 1.0f`, default `1.0f`; `0.0f` turns LEDs off, positive outputs are clamped to `>= 1`) via `src/farkle/include/BrightnessScale.h`, applied to all row brightness calculations (`DEFAULT_BRIGHTNESS` and blinking at-risk brightness). Short-circuits when unchanged; otherwise invalidates `_lastState.isDirty` so the next render refreshes hardware.
+-   **`void displayBrightnessPreview()`**: Renders a live brightness preview for `BrightnessSettingsPhase` by illuminating all 8 rows × 10 columns with 8 distinct saturated colors (spaced evenly across the 16-bit HSV hue wheel) at `DEFAULT_BRIGHTNESS * _brightnessScale`. Using saturated colors rather than all-white previews realistic gameplay brightness while keeping peak current safely below the PCB's `~2.71 A` `TPS2595` eFuse limit.
 -   **`int getMaxScore() const`**: Returns the current internal `maxScore` used for scaling. Primarily used for testing.
 -   **`static int get_pixel_index(int row, int col)`**: Maps a logical `(row, col)` coordinate (`row` in `0..7`, `col` in `0..9`) to its physical serpentine NeoPixel index (`0..79`). Exposed publicly for unit test verification.
 
@@ -127,6 +130,7 @@ The `ScoreDisplay` component controls three 5-digit 7-segment displays (driven b
     -   The number will be right-aligned on the 5-digit display.
     -   If `blink` is `true`, the display's intensity will alternate between LOW (2) and HIGH (12) periodically.
 -   **`void clear(DisplayType type)`**: Clears all digits on the display mapped to the given `DisplayType`.
+-   **`void setBrightnessScale(float scale)`**: Sets a brightness multiplier (`0.0f <= scale <= 1.0f`, default `1.0f`; `0.0f` maps to MAX7219 minimum hardware duty `0`) via `src/farkle/include/BrightnessScale.h`, applied to `SCORE_DEFAULT_INTENSITY` (`8`), `SCORE_BLINK_LOW` (`2`), and `SCORE_BLINK_HIGH` (`12`), rounded and clamped to MAX7219's valid `0–15` range. Short-circuits when unchanged; otherwise invalidates cached `lastIntensity` so subsequent `print_number()` calls immediately push the updated intensity.
 
 ### Key Logic & Behavior
 -   **Shared SPI Bus**: To support the high-speed requirements of the IPS LCD, the `ScoreDisplay` is migrated to the hardware SPI bus (D11/D13). It shares these pins with the `TextDisplayV2` but is controlled by its dedicated **CS (D10)** line.
@@ -135,7 +139,7 @@ The `ScoreDisplay` component controls three 5-digit 7-segment displays (driven b
     -   `CURRENT_PLAYER_SCORE`
     -   `COMPETITION_SCORE`
 -   **Score Overflow Handling:** If the input `number` exceeds 99,999, the display will show `99999`.
--   **Blinking Capability:** When enabled via `print_number`, the component uses `millis()` to toggle the device's intensity between two levels (4 and 10 on a 0-15 scale) every 500ms. This is non-blocking and relies on `print_number` being called frequently in the main game loop to update the intensity state.
+-   **Blinking Capability:** When enabled via `print_number`, the component uses `millis()` to toggle the device's intensity between two levels (`SCORE_BLINK_LOW = 2` and `SCORE_BLINK_HIGH = 12` on a 0–15 scale, scaled by brightness) every 500ms. This is non-blocking and relies on `print_number` being called frequently in the main game loop to update the intensity state.
 -   **Memory-Efficient Implementation:** The digit extraction and formatting are implemented using stack-allocated character buffers and integer arithmetic to avoid dynamic memory allocation and `std::string` overhead on the embedded target.
 - **Memory & Optimization:** To prevent unnecessary hardware communication, the component maintains a `State` "memory" for each of the three displays. It only writes to MAX7219 registers if the requested state (number, blink mode, or calculated intensity) has changed since the last update.
 
@@ -251,6 +255,10 @@ The `MemoryCard` strictly owns the "cursor" (`currentIndex`) during the `PlayerS
 - **`std::vector<uint32_t> getPartialGameIds()`**: Returns a list of IDs currently in the `/partial/` directory.
 - **`bool getSnapshot(uint32_t gameId, GameState& outState)`**: A "Quick Read" that populates a `GameState` object with the target score, players, their current scores, and the `currentPlayerIndex` by reading `meta.jsn` and the end of `journal.bin`.
 
+#### Global Settings Persistence
+- **`bool loadSettings(Settings& outSettings)`**: Reads `/sys/settings.jsn` using `ArduinoJson` and populates `outSettings` with clamped values (`volume`: `1–11`, `brightness`: `1–11`, `animSpeed`: `0–2`). Tracks SD availability via `_sdAvailable` (set in `begin()`) so failed SD init skips all SD calls. Missing or corrupt/non-object JSON falls back to defaults (`volume=7, brightness=11, animSpeed=NORMAL`) and auto-creates/rewrites `/sys/settings.jsn` when SD is available. Valid JSON objects retain defaults for missing/wrong-typed/float keys and return `true`.
+- **`bool saveSettings(const Settings& settings)`**: Checks `_sdAvailable` and `SD.mkdir("/sys")`, writes and verifies serialized JSON via a temp file (`/sys/settings.tmp`), then replaces `/sys/settings.jsn` so a failed open/write never wipes an existing valid file. Returns `true` on success.
+
 ### Key Logic & Behavior
 - **32-Bit Journaling**: Uses a fixed-width binary format for turn logs. This is more compact than CSV and allows for deterministic "Undo" and "Recovery" by jumping to specific offsets in the file.
 - **Fixed Memory Allocation & String Ownership**: To ensure the UI remains responsive during scrolling, global player names and metadata are loaded into a fixed-size RAM buffer at boot. The `MemoryCard` strictly owns these strings during the pre-game phases. Once selection is complete, the `Game` must copy the selected names into its own storage, as the `MemoryCard`'s RAM buffer will be wiped when the main game starts to conserve memory.
@@ -270,14 +278,15 @@ The `SoundPlayer` component provides a fire-and-forget interface for triggering 
 
 ### API Design
 -   **`SoundPlayer()`**: Constructor. No pin arguments — the component uses `Serial1` (D0/D1) exclusively.
--   **`void begin()`**: Initializes the UART connection (`Serial1.begin(9600)`) and the DFPlayer library. Sets volume to a hardcoded level (e.g., 20 out of 30).
--   **`void play(SoundEffect sfx)`**: Starts playback of the MP3 file corresponding to the given `SoundEffect` enum value. Internally calls `dfPlayer.playFromMP3Folder(sfx + 1)` (enum is 0-indexed; file numbers are 1-indexed).
+-   **`void begin(uint8_t initialVolume = DEFAULT_SOUND_VOLUME)`**: Initializes the UART connection (`Serial1.begin(9600)`) and the DFPlayer library with ACK mode disabled (`DFPLAYER_USE_ACK = false`). Applies `initialVolume` (clamped `0–30`, loaded from `/sys/settings.jsn` on boot; default `19` matching setting level `7`), then plays `SFX_STARTUP`.
+-   **`void setVolume(uint8_t volume)`**: Clamps `volume` to `0–30` and sends `_dfPlayer.volume(volume)` to update output gain dynamically (used on boot and during `VolumeSettingsPhase` live preview).
+-   **`void play(SoundEffect sfx)`**: Starts playback of the MP3 file corresponding to the given `SoundEffect` enum value. Internally calls `_dfPlayer.playMp3Folder(sfx)` (enum value directly equals the SD file number).
 -   **`void playRandomVictory()`**: Randomly selects one of the victory fanfare variants and plays it. Uses `random(SFX_VICTORY_COUNT)` to pick an index, then calls `play()` with the corresponding enum value.
 -   **`void stop()`**: Immediately stops any currently playing sound. Internally calls `dfPlayer.stop()`.
 
 ### Key Logic & Behavior
 -   **Fire-and-Forget (ACK Disabled):** Phases call `play()` or `stop()` without needing to poll or manage playback state. `begin()` passes `isACK = false` (`DFPLAYER_USE_ACK`) to `DFRobotDFPlayerMini::begin()` so `sendStack()` never blocks waiting on `Serial1` RX replies (preventing `sendStack()` deadlocks on missed ACKs or unplugged hardware).
 -   **No Mute Awareness:** The software has no knowledge of the hardware mute switch state. Commands are sent regardless; silence is achieved purely by the DPDT switch disconnecting the speaker.
--   **Volume:** Hardcoded via `dfPlayer.volume(20)` during `begin()`. The DFPlayer supports volume levels 0–30.
+-   **Volume:** Configured via `setVolume(initialVolume)` during `begin()` (default `19`, corresponding to setting level `7`/`11`). The DFPlayer supports volume levels 0–30.
 -   **Startup Delay:** The DFPlayer module requires approximately 200ms after power-on before it can accept commands. The `begin()` method should account for this with a brief delay or retry logic.
--   **File Numbering Convention:** The `SoundEffect` enum is 0-indexed for clean C++ usage. File numbers on the SD card are 1-indexed per DFPlayer convention.
+-   **File Numbering Convention:** Each `SoundEffect` enum value directly equals its 4-digit MP3 file number on the SD card (e.g., `SFX_BANKING = 4` → `0004.mp3`, `SFX_STARTUP = 100` → `0100.mp3`). `SFX_NONE = 0` is the sentinel (no playback).

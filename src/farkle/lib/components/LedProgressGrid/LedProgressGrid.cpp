@@ -1,4 +1,5 @@
 #include "LedProgressGrid.h"
+#include "BrightnessScale.h"
 #include "NeoPixelShow.h"
 #include <cstring>
 
@@ -6,11 +7,15 @@
 #define BLINK_HALF_PERIOD 500
 #define FULL_SATURATION 255
 #define DEFAULT_BRIGHTNESS 128
+#define HUE_WHEEL_SIZE 65536
+
+static_assert(GRID_ROWS <= MAX_PLAYERS, "GRID_ROWS must fit within State::scores");
 
 // Constructor: initializes the NeoPixel object for the 8x10 (80-LED) grid
 LedProgressGrid::LedProgressGrid(uint8_t pin)
   : _pixels(GRID_NUM_PIXELS, pin, NEO_GRB + NEO_KHZ800),
-    _targetScore(DEFAULT_TARGET_SCORE)
+    _targetScore(DEFAULT_TARGET_SCORE),
+    _brightnessScale(BRIGHTNESS_SCALE_MAX)
 {
     memset(_playerHues, 0, sizeof(_playerHues));
     _lastState.isDirty = true;
@@ -101,6 +106,46 @@ void LedProgressGrid::clear() {
   _lastState.isDirty = true;
 }
 
+void LedProgressGrid::setBrightnessScale(float scale) {
+  float clamped = clampBrightnessScale(scale);
+  if (clamped == _brightnessScale) {
+    return;
+  }
+  _brightnessScale = clamped;
+  _lastState.isDirty = true;
+}
+
+uint8_t LedProgressGrid::getScaledBrightness(uint8_t baseBrightness) const {
+  return scaleBrightnessByte(baseBrightness, _brightnessScale);
+}
+
+void LedProgressGrid::displayBrightnessPreview() {
+  State previewState;
+  previewState.mode = DisplayMode::BRIGHTNESS_PREVIEW;
+  previewState.playerCount = GRID_ROWS;
+  previewState.maxScore = _maxScore;
+  previewState.isDirty = false;
+
+  if (!shouldRefresh(previewState)) {
+    return;
+  }
+
+  _pixels.clear();
+  uint8_t brightness = getScaledBrightness(DEFAULT_BRIGHTNESS);
+  uint16_t hueStep = HUE_WHEEL_SIZE / GRID_ROWS;
+
+  // Use saturated hues rather than all-white to stay well below the PCB eFuse limit.
+  for (int row = 0; row < GRID_ROWS; ++row) {
+    uint16_t hue = static_cast<uint16_t>(row * hueStep);
+    uint32_t color = _pixels.ColorHSV(hue, FULL_SATURATION, brightness);
+    for (int col = 0; col < GRID_COLS; ++col) {
+      _pixels.setPixelColor(get_pixel_index(row, col), color);
+    }
+  }
+
+  showNeoPixels(_pixels);
+}
+
 void LedProgressGrid::reset() {
   _playerCount = 0;
 
@@ -171,6 +216,8 @@ void LedProgressGrid::update(const int* scores, int playerCount, int currentPlay
 
   _pixels.clear();
 
+  uint8_t brightness = getScaledBrightness(DEFAULT_BRIGHTNESS);
+
   for (int playerIdx = 0; playerIdx < _playerCount; ++playerIdx) {
     PlayerRows rows = PlayerLayout::getMapping(_playerCount, playerIdx);
     
@@ -183,7 +230,7 @@ void LedProgressGrid::update(const int* scores, int playerCount, int currentPlay
     float ratioToDraw = (float)scoreToDraw / _maxScore;
     if (ratioToDraw > 1.0f) ratioToDraw = 1.0f;
 
-    renderPlayerRows(rows, _playerHues[playerIdx], ratioToDraw, DEFAULT_BRIGHTNESS);
+    renderPlayerRows(rows, _playerHues[playerIdx], ratioToDraw, brightness);
   }
 
   showNeoPixels(_pixels);
@@ -213,17 +260,19 @@ void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlaye
 
   int effectivePlayerCount = _playerCount + (isPlayerPending ? 1 : 0);
 
+  uint8_t brightness = getScaledBrightness(DEFAULT_BRIGHTNESS);
+
   // Draw existing players
   for (int playerIdx = 0; playerIdx < _playerCount; ++playerIdx) {
       PlayerRows rows = PlayerLayout::getMapping(effectivePlayerCount, playerIdx);
-      renderPlayerRows(rows, _playerHues[playerIdx], 1.0f, DEFAULT_BRIGHTNESS);
+      renderPlayerRows(rows, _playerHues[playerIdx], 1.0f, brightness);
   }
 
   // Draw pending player
   if (isPlayerPending && _isBlinkOn) {
       int pendingIdx = _playerCount;
       PlayerRows rows = PlayerLayout::getMapping(effectivePlayerCount, pendingIdx);
-      renderPlayerRows(rows, *pendingPlayerHue, 1.0f, DEFAULT_BRIGHTNESS);
+      renderPlayerRows(rows, *pendingPlayerHue, 1.0f, brightness);
   }
 
   showNeoPixels(_pixels);

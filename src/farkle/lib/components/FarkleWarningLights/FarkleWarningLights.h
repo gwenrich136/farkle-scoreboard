@@ -19,8 +19,11 @@ class FarkleWarningLights
     // Updated alternate signature
     void alternate(int currentPlayerIndex, int playerCount);
 
+    void setBrightnessScale(float scale);
+
   private:
     Adafruit_NeoPixel _pixels;
+    float _brightnessScale;
 
     struct State {
         int farkleCounts[MAX_PLAYERS] = {0};
@@ -49,6 +52,7 @@ class FarkleWarningLights
     State _lastState;
 
     void setPlayerPixels(int startRow, int numRows, uint32_t color);
+    uint8_t getScaledBrightness(uint8_t baseBrightness) const;
 };
 
 #endif

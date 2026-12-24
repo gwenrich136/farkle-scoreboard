@@ -16,6 +16,7 @@ enum class PlayerState {
 };
 
 struct GameState; // Forward declaration
+struct Settings;  // Forward declaration
 
 struct PlayerRecord {
     char name[13];
@@ -64,6 +65,10 @@ public:
     bool replayGameJournal(GameState& state);
     void clearActiveGame();
 
+    // Global Settings Persistence
+    bool loadSettings(Settings& outSettings);
+    bool saveSettings(const Settings& settings);
+
     struct UndoResult {
         bool success;        // false if journal is empty (nothing to undo)
         uint8_t playerIndex; // Which player's turn was removed
@@ -74,6 +79,7 @@ public:
 
 private:
     int _csPin;
+    bool _sdAvailable;
     uint32_t _activeGameId;
     PlayerRecord _playerPool[MAX_POOL_PLAYERS];
     int _currentIndex;

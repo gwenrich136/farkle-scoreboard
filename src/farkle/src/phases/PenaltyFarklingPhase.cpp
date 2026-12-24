@@ -35,7 +35,8 @@ GamePhase* PenaltyFarklingPhase::update(Game& game, GameState& state, GameInput 
         case PenaltyStage::THE_DRAIN:
             // Perform Animation (Inverse banking)
             if (state.atRiskScore < 0) {
-                scoreMoveAccumulator += (PENALTY_DRAIN_SPEED * deltaTime);
+                float speed = PENALTY_DRAIN_SPEED * state.settings.getAnimationSpeedMultiplier();
+                scoreMoveAccumulator += (speed * deltaTime);
                 int pointsToSubtract = (int)scoreMoveAccumulator;
 
                 if (pointsToSubtract > 0) {

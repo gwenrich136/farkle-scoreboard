@@ -1,9 +1,11 @@
 #include "ScoreDisplay.h"
+#include "BrightnessScale.h"
 #include <Arduino.h> // Include Arduino.h for Serial.println
 
 #define SCORE_BLINK_LOW 2
 #define SCORE_BLINK_HIGH 12
 #define SCORE_DEFAULT_INTENSITY 8
+#define SCORE_MAX_INTENSITY 15
 
 // Standard 7-segment encoding for MAX7219 (DP A B C D E F G)
 // where A=bit6, B=bit5, etc.
@@ -25,7 +27,7 @@ static const uint8_t charToSegment(char c) {
 }
 
 ScoreDisplay::ScoreDisplay(int csPin)
-  : _csPin(csPin)
+  : _csPin(csPin), _brightnessScale(BRIGHTNESS_SCALE_MAX)
 {
   for (int i = 0; i < NUM_DISPLAY_TYPES; i++) {
     _deviceMap[i] = -1;
@@ -93,7 +95,7 @@ void ScoreDisplay::begin() {
     max7219_write(i, MAX7219_REG_DECODEMODE, 0x00); // Disable BCD decoding
     max7219_write(i, MAX7219_REG_SCANLIMIT, NUM_DIGITS_PER_DISPLAY - 1); // Scan exactly the number of digits we use
     max7219_clear(i);
-    max7219_setIntensity(i, SCORE_DEFAULT_INTENSITY);
+    max7219_setIntensity(i, getScaledIntensity(SCORE_DEFAULT_INTENSITY));
     max7219_write(i, MAX7219_REG_SHUTDOWN, 0x01); // Enable
   }
 
@@ -134,9 +136,10 @@ void ScoreDisplay::print_number(int number, DisplayType type, bool blink)
     numberToDisplay = -9999;
   }
 
-  int targetIntensity = blink ?
+  int baseIntensity = blink ?
     ((millis() / 500) % 2 == 0 ? SCORE_BLINK_LOW : SCORE_BLINK_HIGH) :
     SCORE_DEFAULT_INTENSITY;
+  int targetIntensity = getScaledIntensity(baseIntensity);
 
   bool numberChanged = _states[typeIdx].isCleared || _states[typeIdx].number != numberToDisplay;
   bool intensityChanged = _states[typeIdx].lastIntensity != targetIntensity;
@@ -194,4 +197,21 @@ void ScoreDisplay::setState(DisplayType type, int number, bool blink, bool isCle
   _states[typeIdx].blink = blink;
   _states[typeIdx].isCleared = isCleared;
   _states[typeIdx].lastIntensity = lastIntensity;
+}
+
+void ScoreDisplay::setBrightnessScale(float scale) {
+  float clamped = clampBrightnessScale(scale);
+  if (clamped == _brightnessScale) {
+    return;
+  }
+  _brightnessScale = clamped;
+
+  // Invalidate cached intensity so the next print_number() pushes the scaled value.
+  for (int i = 0; i < NUM_DISPLAY_TYPES; i++) {
+    _states[i].lastIntensity = -1;
+  }
+}
+
+int ScoreDisplay::getScaledIntensity(int baseIntensity) const {
+  return scaleIntensity(baseIntensity, _brightnessScale, SCORE_MAX_INTENSITY);
 }

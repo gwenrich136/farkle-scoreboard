@@ -5,6 +5,8 @@ FarkleWarningLights::FarkleWarningLights(int pin) {
     captured_playerCount = 0;
     captured_blinkingPlayerIndex = -1;
     captured_isBlinking = false;
+    captured_brightnessScale = 1.0f;
+    setBrightnessScale_called = false;
 }
 
 void FarkleWarningLights::begin() {
@@ -29,4 +31,9 @@ void FarkleWarningLights::alternate(int currentPlayerIndex, int playerCount) {
     // Empty mock implementation, maybe capture something if needed
     captured_blinkingPlayerIndex = currentPlayerIndex;
     captured_playerCount = playerCount;
+}
+
+void FarkleWarningLights::setBrightnessScale(float scale) {
+    captured_brightnessScale = scale;
+    setBrightnessScale_called = true;
 }

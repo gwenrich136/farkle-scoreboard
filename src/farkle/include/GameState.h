@@ -21,6 +21,7 @@ struct Player {
 };
 
 #include "Input.h"
+#include "Settings.h"
 
 struct GameState {
     std::vector<Player> players;
@@ -37,6 +38,7 @@ struct GameState {
     int currentCompetitorRank;
     ScoreDisplayMode currentPlayerScoreMode;
     bool penaltyAppliedThisTurn;
+    Settings settings;
 
     GameState() : atRiskScore(0), currentPlayerIndex(0), finalRoundTriggered(false), targetScore(10000), scoresVersion(1), prospectiveFirstHue(std::nullopt), currentCompetitorRank(0), currentPlayerScoreMode(ScoreDisplayMode::BANKED), penaltyAppliedThisTurn(false) {}
 
@@ -51,6 +53,7 @@ struct GameState {
         currentCompetitorRank = 0;
         currentPlayerScoreMode = ScoreDisplayMode::BANKED;
         penaltyAppliedThisTurn = false;
+        // Preserve global device settings across new/resumed games.
     }
 
     uint16_t getNextPlayerHue(int playerCount) const {

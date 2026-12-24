@@ -8,10 +8,12 @@ MemoryCard card(9);
 
 void setUp() {
     SD._clearMockSD();
+    SD._setBeginResult(true);
     card = MemoryCard(9);
 }
 
 void tearDown() {
+    SD._setBeginResult(true);
     SD._clearMockSD();
 }
 
@@ -269,6 +271,146 @@ void test_MemoryCard_FinalizeGame_UnifiedFormat() {
     TEST_ASSERT_EQUAL_HEX32(rec1, readRec);
 }
 
+#define TEST_SYS_DIR "/sys"
+#define TEST_SETTINGS_PATH "/sys/settings.jsn"
+#define TEST_SETTINGS_CUSTOM_VOLUME 9
+#define TEST_SETTINGS_CUSTOM_BRIGHTNESS 4
+#define TEST_SETTINGS_OVERWRITE_VOLUME 3
+#define TEST_SETTINGS_OVERWRITE_BRIGHTNESS 8
+#define TEST_SETTINGS_PARTIAL_VOLUME 5
+
+// Helper to overwrite /sys/settings.jsn with raw content for parsing edge-case tests.
+static void writeRawSettingsFile(const char* content) {
+    SD.mkdir(TEST_SYS_DIR);
+    SD.remove(TEST_SETTINGS_PATH);
+    File f = SD.open(TEST_SETTINGS_PATH, FILE_WRITE);
+    f.print(content);
+    f.close();
+}
+
+// Helper to assert that /sys/settings.jsn on disk holds valid default settings.
+static void assertSettingsFileHasDefaults() {
+    File f = SD.open(TEST_SETTINGS_PATH, FILE_READ);
+    TEST_ASSERT_TRUE(f);
+    JsonDocument doc;
+    TEST_ASSERT_FALSE(deserializeJson(doc, f));
+    f.close();
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, doc["volume"].as<uint8_t>());
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_DEFAULT, doc["brightness"].as<uint8_t>());
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(AnimationSpeed::NORMAL), doc["animSpeed"].as<uint8_t>());
+}
+
+// Verifies missing /sys/settings.jsn falls back to defaults (volume=7, brightness=11, animSpeed=NORMAL)
+// and auto-creates /sys/settings.jsn on writable SD storage, while unavailable SD skips all SD writes.
+void test_MemoryCard_LoadSettings_MissingCreatesDefaults() {
+    // Case 1: SD.begin() fails -> returns false, populates defaults, does not create file
+    SD._setBeginResult(false);
+    TEST_ASSERT_FALSE(card.begin());
+    Settings unavailable;
+    unavailable.volume = TEST_SETTINGS_CUSTOM_VOLUME;
+    TEST_ASSERT_FALSE(card.loadSettings(unavailable));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, unavailable.volume);
+    TEST_ASSERT_FALSE(SD.exists(TEST_SETTINGS_PATH));
+
+    // Case 2: SD available but file missing -> falls back to defaults and auto-creates file
+    SD._setBeginResult(true);
+    TEST_ASSERT_TRUE(card.begin());
+    TEST_ASSERT_FALSE(SD.exists(TEST_SETTINGS_PATH));
+
+    Settings loaded;
+    loaded.volume = TEST_SETTINGS_CUSTOM_VOLUME;
+    loaded.brightness = TEST_SETTINGS_CUSTOM_BRIGHTNESS;
+    loaded.animSpeed = AnimationSpeed::FAST;
+
+    TEST_ASSERT_FALSE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, loaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_DEFAULT, loaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::NORMAL), static_cast<int>(loaded.animSpeed));
+    TEST_ASSERT_TRUE(SD.exists(TEST_SETTINGS_PATH));
+    assertSettingsFileHasDefaults();
+}
+
+// Verifies saved settings persist via temp-file safe replace and reload accurately from /sys/settings.jsn.
+void test_MemoryCard_SaveAndLoadSettings_RoundTrip() {
+    TEST_ASSERT_TRUE(card.begin());
+
+    Settings toSave;
+    toSave.volume = TEST_SETTINGS_CUSTOM_VOLUME;
+    toSave.brightness = TEST_SETTINGS_CUSTOM_BRIGHTNESS;
+    toSave.animSpeed = AnimationSpeed::FAST;
+
+    TEST_ASSERT_TRUE(card.saveSettings(toSave));
+
+    Settings reloaded;
+    TEST_ASSERT_TRUE(card.loadSettings(reloaded));
+    TEST_ASSERT_EQUAL_UINT8(TEST_SETTINGS_CUSTOM_VOLUME, reloaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(TEST_SETTINGS_CUSTOM_BRIGHTNESS, reloaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::FAST), static_cast<int>(reloaded.animSpeed));
+
+    // Overwrite with smaller/different values to verify clean replacement (no JSON append corruption)
+    toSave.volume = TEST_SETTINGS_OVERWRITE_VOLUME;
+    toSave.brightness = TEST_SETTINGS_OVERWRITE_BRIGHTNESS;
+    toSave.animSpeed = AnimationSpeed::SLOW;
+    TEST_ASSERT_TRUE(card.saveSettings(toSave));
+
+    TEST_ASSERT_TRUE(card.loadSettings(reloaded));
+    TEST_ASSERT_EQUAL_UINT8(TEST_SETTINGS_OVERWRITE_VOLUME, reloaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(TEST_SETTINGS_OVERWRITE_BRIGHTNESS, reloaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::SLOW), static_cast<int>(reloaded.animSpeed));
+}
+
+// Verifies malformed or non-object JSON falls back to defaults and rewrites valid defaults on disk;
+// partial/wrong-typed/float JSON keys retain defaults; and out-of-range integers clamp safely.
+void test_MemoryCard_LoadSettings_CorruptOrOutOfRange() {
+    TEST_ASSERT_TRUE(card.begin());
+    Settings loaded;
+
+    // Case 1: Malformed JSON -> defaults restored AND valid JSON rewritten to disk
+    writeRawSettingsFile("{not valid json");
+    TEST_ASSERT_FALSE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, loaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_DEFAULT, loaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::NORMAL), static_cast<int>(loaded.animSpeed));
+    assertSettingsFileHasDefaults();
+
+    // Case 2: Non-object JSON array -> defaults restored AND rewritten
+    writeRawSettingsFile("[]");
+    TEST_ASSERT_FALSE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, loaded.volume);
+    assertSettingsFileHasDefaults();
+
+    // Case 3: Partial JSON object -> provided key loaded, missing keys keep defaults
+    writeRawSettingsFile("{\"volume\":5}");
+    TEST_ASSERT_TRUE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(TEST_SETTINGS_PARTIAL_VOLUME, loaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_DEFAULT, loaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::NORMAL), static_cast<int>(loaded.animSpeed));
+
+    // Case 4: Wrong-typed string field -> ignored, retains default
+    writeRawSettingsFile("{\"volume\":\"loud\"}");
+    TEST_ASSERT_TRUE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, loaded.volume);
+
+    // Case 5: Float field -> ignored by is<int>(), retains default
+    writeRawSettingsFile("{\"volume\":5.5}");
+    TEST_ASSERT_TRUE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, loaded.volume);
+
+    // Case 6: Out-of-range high values -> clamped to max
+    writeRawSettingsFile("{\"volume\":99,\"brightness\":42,\"animSpeed\":7}");
+    TEST_ASSERT_TRUE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_MAX, loaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_MAX, loaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::FAST), static_cast<int>(loaded.animSpeed));
+
+    // Case 7: Out-of-range low values -> clamped to min
+    writeRawSettingsFile("{\"volume\":0,\"brightness\":-5,\"animSpeed\":-2}");
+    TEST_ASSERT_TRUE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_MIN, loaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_MIN, loaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::SLOW), static_cast<int>(loaded.animSpeed));
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_MemoryCard_AutoPopulatesMissingFile);
@@ -280,5 +422,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_MemoryCard_ClearActiveGame);
     RUN_TEST(test_MemoryCard_WriteMetadata_SetsCompletedFalse);
     RUN_TEST(test_MemoryCard_FinalizeGame_UnifiedFormat);
+    RUN_TEST(test_MemoryCard_LoadSettings_MissingCreatesDefaults);
+    RUN_TEST(test_MemoryCard_SaveAndLoadSettings_RoundTrip);
+    RUN_TEST(test_MemoryCard_LoadSettings_CorruptOrOutOfRange);
     return UNITY_END();
 }
