@@ -25,7 +25,9 @@ stateDiagram-v2
     VolumeSettingsPhase --> SettingsMenuPhase : SELECT (save + stop SFX) / CLEAR (revert + stop SFX)
     BrightnessSettingsPhase --> SettingsMenuPhase : SELECT (save) / CLEAR (revert)
     AnimSpeedSettingsPhase --> SettingsMenuPhase : SELECT (save) / CLEAR (discard)
-    TargetScoreSelectionPhase --> PlayerSelectionPhase : SELECT
+    TargetScoreSelectionPhase --> ColorSelectionPhase : SELECT
+    ColorSelectionPhase --> TargetScoreSelectionPhase : CLEAR (Coarse stage)
+    ColorSelectionPhase --> PlayerSelectionPhase : FARKLE (Coarse) or SELECT (Fine)
     PlayerSelectionPhase --> WaitingPhase : FARKLE (with >= 1 player)
 ```
 
@@ -125,10 +127,34 @@ stateDiagram-v2
         *   **Encoder Rotation**: Increments or decrements `state.targetScore` in steps of 1,000.
     3.  **Confirmation (SELECT)**:
         *   Finalizes the selection by calling `game.setTargetScore(state.targetScore)` to sync hardware (LED Grid).
-        *   Returns `game.getPhase<PlayerSelectionPhase>()`.
+        *   Returns `game.getPhase<ColorSelectionPhase>()`.
     4.  **Display Behavior (Hooks)**:
-        *   **`updateTextDisplay()`**: Calls `oled.printSelectionScreen("Target Score", scoreString)`.
+        *   **`updateTextDisplay()`**: Calls `textDisplay.printSelectionScreen("Target Score", scoreString)`.
         *   **`updateProgressGrid()`**: Clears the grid.
+
+### ColorSelectionPhase
+*   **Why:** Allows the first player to pick their starting color (with optional fine-tuning) while automatically preserving Golden Ratio color spacing (`+40698`) for Players 2–8.
+*   **Inherits From:** `PreGamePhase`
+*   **Defined in:** `src/farkle/include/phases/ColorSelectionPhase.h` & `src/farkle/src/phases/ColorSelectionPhase.cpp`
+*   **Implementation Details:**
+    1.  **Two-Stage Selection (`Stage::COARSE` -> `Stage::FINE`):**
+        *   **`onEnter()`:** Resets `_stage = Stage::COARSE`, picks a random `_coarseIndex` in `0..31` (so the default experience produces a fresh random palette every game), and resets `_fineIndex = COLOR_WHEEL_FINE_MIDPOINT` (`8`).
+        *   **Stage 1 (`COARSE` — 32 steps, wrapping):**
+            *   Encoder rotation wraps `_coarseIndex` across `0..31` via `PreGamePhase::wrapIndex()` (`2048` hue units / `11.25°` per step).
+            *   **`SELECT`:** Transitions to `Stage::FINE` and resets `_fineIndex = 8` (exact `coarseHue`, so a quick second `SELECT` confirms without changing the color).
+            *   **`FARKLE`:** Fast-skips `Stage::FINE`, commits `state.prospectiveFirstHue = coarseHue`, and transitions directly to `PlayerSelectionPhase`.
+            *   **`CLEAR`:** Returns `game.getPhase<TargetScoreSelectionPhase>()`.
+        *   **Stage 2 (`FINE` — 16 steps, clamped):**
+            *   Zooms into a `4096`-unit (`22.5°`) arc centered on `coarseHue` with `256` hue units (`~1.4°`) per step: `hue = (coarseHue + (_fineIndex - 8) * 256) % 65536`.
+            *   Encoder rotation increments/decrements `_fineIndex` **clamped** to `0..15` (does not wrap).
+            *   **`SELECT`:** Commits `state.prospectiveFirstHue = currentHue` and returns `game.getPhase<PlayerSelectionPhase>()`.
+            *   **`CLEAR`:** Returns to `Stage::COARSE` (preserving `_coarseIndex`).
+        *   *Sentinel Safety:* Because all coarse (`×2048`) and fine (`×256`) hue values are even, the selected hue can never collide with `TextDisplayV2`'s `0xFFFF` white sentinel.
+    2.  **Display Behavior (Hooks):**
+        *   **`updateTextDisplay()`:** Calls `textDisplay.printColorSelectionScreen(title, currentHue)` where `title` is `"Starting Color"` in `COARSE` and `"Fine Tune Color"` in `FINE`. Displays Hue in degrees (`0`–`359` with a drawn degree circle) and standard `0–255` Hex RGB (e.g., `#FF7800`) tinted in the selected hue.
+        *   **`updateProgressGrid()`:**
+            *   In `COARSE`: calls `grid.displayColorWheelCoarse(_coarseIndex)` (32-LED full perimeter ring + 6×8 solid center swatch).
+            *   In `FINE`: calls `grid.displayColorWheelFine(coarseHue, _fineIndex)` (16-LED top-half open arch + 6×8 solid center swatch; bottom perimeter OFF to visually reinforce clamping).
 
 ### PlayerSelectionPhase
 *   **Why:** Allows users to choose players from a predefined list and populates the `GameState` before gameplay begins.

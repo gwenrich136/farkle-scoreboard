@@ -25,9 +25,21 @@ The game begins at the Startup menu (`Farkle!`) where players can resume an acti
 -   **Initial State:** The scoreboard asks "Target Score?". The default selection is 10,000.
 -   **Navigation:** Players rotate the dial (Encoder) to increment or decrement the goal in steps of 1,000. The range is clamped between 1,000 and 20,000.
 -   **Visual Feedback:** The `ScoreDisplay` segment for the "Competition Score" updates in real-time to show the currently selected target.
--   **Confirmation:** Pressing `SELECT` (Encoder Push) confirms the target score and transitions to the "Player Selection" screen.
+-   **Confirmation:** Pressing `SELECT` (Encoder Push) confirms the target score and transitions to the "Starting Color Selection" screen.
 
-### 1.2 Player Selection
+### 1.2 Starting Color Selection
+-   **Initial State:** The scoreboard starts on a **random hue** each game so that pressing `SELECT` twice quickly preserves the default "fresh random palette" feel.
+-   **Stage 1 — Coarse Selection (`"Starting Color"`):**
+    -   The **32-LED outer perimeter** of the 8×10 LED grid displays the full `360°` hue wheel (dimmed), with the currently selected LED blinking at full scaled brightness.
+    -   The **inner 6×8 block** glows solid in the currently selected color so players see a true WYSIWYG swatch.
+    -   The LCD displays `"Starting Color"`, the current Hue in degrees (e.g., `28°`), and its Hex RGB code (e.g., `#FF7800`) in the selected color.
+    -   Rotating the dial wraps smoothly around all 32 hues. Pressing `SELECT` locks the coarse hue and enters Fine Tune; pressing `FARKLE` skips Fine Tune and jumps straight to Player Selection with the current coarse color; pressing `CLEAR` returns to Target Score Selection.
+-   **Stage 2 — Fine Tune (`"Fine Tune Color"`):**
+    -   Only the **top half of the perimeter (16 LEDs)** lights up as an open rainbow arch centered on the coarse hue (`±11.25°`), while the bottom perimeter turns OFF to make it crystal clear that the fine-tune range is **clamped** at both ends.
+    -   The **inner 6×8 block** continues to preview the fine-tuned color live.
+    -   Pressing `SELECT` confirms Player 1's starting color (Players 2–8 automatically derive from it via the Golden Ratio jump) and transitions to Player Selection. Pressing `CLEAR` backs out to Coarse Selection.
+
+### 1.3 Player Selection
 -   **Initial State:** The scoreboard displays a "Player Selection" screen, presenting a list of pre-stored player names.
 -   **Goal Persistence:** The "Competition Score" segment remains lit with the chosen target score throughout the selection process.
 -   **Navigation:** Players rotate the dial (Encoder) to scroll through the available names. While scrolling, the `LedProgressGrid` visually indicates the "pending player" by blinking the rows that player would occupy with their assigned color.
