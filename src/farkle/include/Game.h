@@ -24,6 +24,7 @@
 #include "FarkleWarningLights.h"
 #include "TextDisplayV2.h"
 #include "MemoryCard.h"
+#include "SoundPlayer.h"
 
 class Game {
 public:
@@ -52,6 +53,7 @@ public:
     void resumeGameDisplays();
     void setTargetScore(int target);
     MemoryCard& getMemoryCard() { return memoryCard; }
+    SoundPlayer& getSoundPlayer() { return soundPlayer; }
 
 #ifdef UNIT_TEST
 public:
@@ -82,6 +84,7 @@ private:
     FarkleWarningLights farkleLights;
     TextDisplayV2 textDisplay;
     MemoryCard memoryCard;
+    SoundPlayer soundPlayer;
 };
 
 #endif

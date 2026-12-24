@@ -1,0 +1,74 @@
+#include <unity.h>
+#include "SoundPlayer.h"
+#include "Arduino.h"
+#include "DFRobotDFPlayerMini.h"
+
+SoundPlayer player;
+extern MockSerial Serial1;
+
+void setUp(void) {
+    player = SoundPlayer(); // Reset
+    player._dfPlayer.begin_called = false;
+    player._dfPlayer.ack_enabled = true;
+    player._dfPlayer.reset_enabled = true;
+    player._dfPlayer.current_volume = 0;
+    player._dfPlayer.last_played_file = 0;
+    player._dfPlayer.stop_called = false;
+}
+
+void tearDown(void) {}
+
+void test_begin_initializes_serial_and_volume() {
+    player.begin();
+    TEST_ASSERT_TRUE(player._dfPlayer.begin_called);
+    TEST_ASSERT_EQUAL_UINT8(20, player._dfPlayer.current_volume);
+    TEST_ASSERT_EQUAL_INT(100, player._dfPlayer.last_played_file);
+}
+
+// Edge case (Issue #179): DFRobotDFPlayerMini deadlocks in sendStack() when ACK mode is enabled
+// and any ACK is missed while _isAvailable is latched true (by 0x3D PlayFinished or a prior TimeOut).
+// SoundPlayer must initialize DFPlayer with isACK=false for non-blocking fire-and-forget UART writes.
+void test_begin_disables_ack_to_prevent_deadlock() {
+    player.begin();
+    TEST_ASSERT_TRUE(player._dfPlayer.begin_called);
+    TEST_ASSERT_FALSE(player._dfPlayer.ack_enabled);
+    TEST_ASSERT_TRUE(player._dfPlayer.reset_enabled);
+}
+
+void test_play_maps_enum_directly_to_file() {
+    player.play(SFX_BANKING); // SFX_BANKING = 4
+    TEST_ASSERT_EQUAL_INT(4, player._dfPlayer.last_played_file);
+    TEST_ASSERT_FALSE(player._dfPlayer.stop_called);
+}
+
+void test_play_system_sound_maps_directly() {
+    player.play(SFX_STARTUP); // SFX_STARTUP = 100
+    TEST_ASSERT_EQUAL_INT(100, player._dfPlayer.last_played_file);
+}
+
+void test_stop_stops_active_sustaining_effect() {
+    player.play(SFX_BANKING);
+    TEST_ASSERT_FALSE(player._dfPlayer.stop_called);
+
+    player.stop();
+    TEST_ASSERT_TRUE(player._dfPlayer.stop_called);
+}
+
+void test_stop_ignores_one_shots() {
+    player.play(SFX_SCORE_LOW);
+    TEST_ASSERT_FALSE(player._dfPlayer.stop_called);
+
+    player.stop(); // Should do nothing for one-shots
+    TEST_ASSERT_FALSE(player._dfPlayer.stop_called);
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_begin_initializes_serial_and_volume);
+    RUN_TEST(test_begin_disables_ack_to_prevent_deadlock);
+    RUN_TEST(test_play_maps_enum_directly_to_file);
+    RUN_TEST(test_play_system_sound_maps_directly);
+    RUN_TEST(test_stop_stops_active_sustaining_effect);
+    RUN_TEST(test_stop_ignores_one_shots);
+    return UNITY_END();
+}

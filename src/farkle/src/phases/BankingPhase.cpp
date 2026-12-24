@@ -4,9 +4,10 @@
 // Constants for animation
 const float SCORE_ANIMATION_SPEED = 0.5f; // points per millisecond (approx 500 points/sec)
 
-void BankingPhase::onEnter(GameState& state) {
+void BankingPhase::onEnter(Game& game, GameState& state) {
     scoreMoveAccumulator = 0.0f;
     state.players[state.currentPlayerIndex].farkle_count = 0;
+    game.getSoundPlayer().play(SoundEffect::SFX_BANKING);
 }
 
 GamePhase* BankingPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
@@ -30,6 +31,7 @@ GamePhase* BankingPhase::update(Game& game, GameState& state, GameInput input, u
     // 2. Check for completion
     if (state.atRiskScore <= 0) {
         state.atRiskScore = 0; // Clean up any fractional remainder
+        game.getSoundPlayer().stop();
         return game.getPhase<EndOfTurnPhase>();
     }
 

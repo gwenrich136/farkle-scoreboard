@@ -1,14 +1,16 @@
 #include "LedProgressGrid.h"
+#include "NeoPixelShow.h"
 #include <cstring>
 
-#define GRID_LENGTH 8
-#define GOLDEN_RATIO_CONJUGATE 0.61803398875f
+#define DEFAULT_TARGET_SCORE 10000
 #define BLINK_HALF_PERIOD 500
+#define FULL_SATURATION 255
+#define DEFAULT_BRIGHTNESS 128
 
-// Constructor: initializes the NeoPixel object
+// Constructor: initializes the NeoPixel object for the 8x10 (80-LED) grid
 LedProgressGrid::LedProgressGrid(uint8_t pin)
-  : _pixels(GRID_LENGTH*GRID_LENGTH, pin, NEO_GRB + NEO_KHZ800),
-    _targetScore(10000)
+  : _pixels(GRID_NUM_PIXELS, pin, NEO_GRB + NEO_KHZ800),
+    _targetScore(DEFAULT_TARGET_SCORE)
 {
     memset(_playerHues, 0, sizeof(_playerHues));
     _lastState.isDirty = true;
@@ -26,26 +28,26 @@ void LedProgressGrid::setTargetScore(int target) {
 }
 
 void LedProgressGrid::illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness) {
-  int num_pixels = (int) (ratio * GRID_LENGTH);
-  float remainder = (ratio * GRID_LENGTH) - num_pixels;
-  // rows snake, so we need to count backwards for odd rows
-    uint32_t color = _pixels.ColorHSV(hue, 255, brightness);
+  int num_pixels = (int) (ratio * GRID_COLS);
+  float remainder = (ratio * GRID_COLS) - num_pixels;
+  // Rows snake in serpentine order: even rows flow Right-to-Left, odd rows Left-to-Right
+    uint32_t color = _pixels.ColorHSV(hue, FULL_SATURATION, brightness);
     for (int col = 0; col < num_pixels; ++col) {
       _pixels.setPixelColor(
         get_pixel_index(row, col),
         color);
     }
     // Only draw partial pixel if we haven't filled the row
-    if (num_pixels < GRID_LENGTH) {
+    if (num_pixels < GRID_COLS) {
       _pixels.setPixelColor(
         get_pixel_index(row, num_pixels),
-        _pixels.ColorHSV(hue, 255, getRemainderBrightness(remainder, brightness))
+        _pixels.ColorHSV(hue, FULL_SATURATION, getRemainderBrightness(remainder, brightness))
       );
     }
 }
 
 int LedProgressGrid::get_pixel_index(int row, int col) {
-  return (row * GRID_LENGTH) + (row % 2 != 0 ? col : (GRID_LENGTH - 1) - col);
+  return (row * GRID_COLS) + (row % 2 != 0 ? col : (GRID_COLS - 1) - col);
 }
 
 int LedProgressGrid::getRemainderBrightness(float remainder, int fullBrightness) {
@@ -94,7 +96,7 @@ bool LedProgressGrid::isMaxPlayersReached() {
 
 void LedProgressGrid::clear() {
   _pixels.clear();
-  _pixels.show();
+  showNeoPixels(_pixels);
   _lastState = State();
   _lastState.isDirty = true;
 }
@@ -181,10 +183,10 @@ void LedProgressGrid::update(const int* scores, int playerCount, int currentPlay
     float ratioToDraw = (float)scoreToDraw / _maxScore;
     if (ratioToDraw > 1.0f) ratioToDraw = 1.0f;
 
-    renderPlayerRows(rows, _playerHues[playerIdx], ratioToDraw, 128);
+    renderPlayerRows(rows, _playerHues[playerIdx], ratioToDraw, DEFAULT_BRIGHTNESS);
   }
 
-  _pixels.show();
+  showNeoPixels(_pixels);
 }
 
 void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue) {
@@ -214,15 +216,15 @@ void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlaye
   // Draw existing players
   for (int playerIdx = 0; playerIdx < _playerCount; ++playerIdx) {
       PlayerRows rows = PlayerLayout::getMapping(effectivePlayerCount, playerIdx);
-      renderPlayerRows(rows, _playerHues[playerIdx], 1.0f, 128);
+      renderPlayerRows(rows, _playerHues[playerIdx], 1.0f, DEFAULT_BRIGHTNESS);
   }
 
   // Draw pending player
   if (isPlayerPending && _isBlinkOn) {
       int pendingIdx = _playerCount;
       PlayerRows rows = PlayerLayout::getMapping(effectivePlayerCount, pendingIdx);
-      renderPlayerRows(rows, *pendingPlayerHue, 1.0f, 128);
+      renderPlayerRows(rows, *pendingPlayerHue, 1.0f, DEFAULT_BRIGHTNESS);
   }
 
-  _pixels.show();
+  showNeoPixels(_pixels);
 }
