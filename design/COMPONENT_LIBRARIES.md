@@ -105,6 +105,7 @@ The `LedProgressGrid` component manages an 8x10 (80-LED) NeoPixel grid (8 player
     -   Blinks the LED at `cursorIndex` (`0..15`) on the 500ms timer and illuminates the **inner 6×8 swatch** solid in the selected fine-tuned hue at 100% scaled brightness.
 -   **`int getMaxScore() const`**: Returns the current internal `maxScore` used for scaling. Primarily used for testing.
 -   **`static int get_pixel_index(int row, int col)`**: Maps a logical `(row, col)` coordinate (`row` in `0..7`, `col` in `0..9`) to its physical serpentine NeoPixel index (`0..79`). Exposed publicly for unit test verification.
+-   **`static float getHueBrightnessFactor(uint16_t hue)`**: Computes the mixed-color apparent brightness compensation multiplier (`1.0 / (1.0 + HUE_MIXED_BRIGHTNESS_FACTOR * t)`) for any 16-bit HSV hue. Exposed publicly for unit test verification.
 
 ### Key Logic & Behavior
 -   **Player-Agnostic Core:** The `update()` method is designed to be called with game state, while player-specific configurations (hues, row mapping) are managed internally.

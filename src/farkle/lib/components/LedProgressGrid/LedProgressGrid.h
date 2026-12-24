@@ -10,6 +10,7 @@
 #define GRID_ROWS 8
 #define GRID_COLS 10
 #define GRID_NUM_PIXELS (GRID_ROWS * GRID_COLS)
+#define HUE_MIXED_BRIGHTNESS_FACTOR 0.5f
 
 /**
  * LedProgressGrid
@@ -88,6 +89,7 @@ public:
   void displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue);
   int getMaxScore() const { return _maxScore; }
   static int get_pixel_index(int row, int col);
+  static float getHueBrightnessFactor(uint16_t hue);
 
 private:
   Adafruit_NeoPixel _pixels;
@@ -101,23 +103,17 @@ private:
 
   State _lastState;
 
-  struct WheelBrightness {
-    uint8_t dim;
-    uint8_t full;
-  };
-
   void illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness = 255);
   int getRemainderBrightness(float remainder, int fullBrightness);
-  uint8_t getScaledBrightness(uint8_t baseBrightness) const;
-  WheelBrightness getColorWheelBrightness() const;
+  uint8_t getCompensatedBrightness(uint16_t hue, uint8_t baseBrightness) const;
   void updateBlinkState();
 
   bool shouldRefresh(const State& newState);
-  void renderPlayerRows(PlayerRows rows, uint16_t hue, float ratio, uint8_t brightness);
-  void setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor, WheelBrightness brightness);
-  void drawCoarsePerimeter(int cursorIndex, WheelBrightness brightness);
-  void drawFineArch(uint16_t centerHue, int cursorIndex, WheelBrightness brightness);
-  void fillColorWheelSwatch(uint16_t hue, uint8_t brightness);
+  void renderPlayerRows(PlayerRows rows, uint16_t hue, float ratio, uint8_t baseBrightness);
+  void setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor);
+  void drawCoarsePerimeter(int cursorIndex);
+  void drawFineArch(uint16_t centerHue, int cursorIndex);
+  void fillColorWheelSwatch(uint16_t hue);
 };
 
 #endif
