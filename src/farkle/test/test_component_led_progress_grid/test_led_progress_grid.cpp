@@ -406,6 +406,135 @@ void test_LedProgressGrid_BrightnessScale_AndPreview(void) {
     TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
 }
 
+#define COLOR_WHEEL_TEST_DIM_BRIGHTNESS 38u
+#define COLOR_WHEEL_TEST_DIM_BRIGHTNESS_HALF 19u
+#define COLOR_WHEEL_TEST_CURSOR_COARSE 5
+#define COLOR_WHEEL_TEST_CURSOR_COARSE_NEXT 6
+#define COLOR_WHEEL_TEST_CURSOR_FINE 10
+#define COLOR_WHEEL_TEST_FINE_CURSOR_COL 7
+#define COLOR_WHEEL_TEST_COARSE_IDX_0 0u
+#define COLOR_WHEEL_TEST_COARSE_IDX_10 10u
+#define COLOR_WHEEL_TEST_COARSE_IDX_31 31u
+#define COLOR_WHEEL_TEST_CENTER_HUE 16384u
+#define COLOR_WHEEL_TEST_BLINK_ON_MS 600
+#define COLOR_WHEEL_TEST_BLINK_OFF_MS 500
+#define COLOR_WHEEL_SWATCH_ROW_START 1
+#define COLOR_WHEEL_SWATCH_ROW_END 6
+#define COLOR_WHEEL_SWATCH_COL_START 1
+#define COLOR_WHEEL_SWATCH_COL_END 8
+#define COLOR_WHEEL_SWATCH_PIXEL_COUNT ((COLOR_WHEEL_SWATCH_ROW_END - COLOR_WHEEL_SWATCH_ROW_START + 1) * (COLOR_WHEEL_SWATCH_COL_END - COLOR_WHEEL_SWATCH_COL_START + 1))
+#define COLOR_WHEEL_FINE_ARCH_EXPECTED_LIT_BLINK_ON (COLOR_WHEEL_FINE_STEPS + COLOR_WHEEL_SWATCH_PIXEL_COUNT)
+#define COLOR_WHEEL_FINE_ARCH_EXPECTED_LIT_BLINK_OFF (COLOR_WHEEL_FINE_STEPS - 1 + COLOR_WHEEL_SWATCH_PIXEL_COUNT)
+#define COLOR_WHEEL_BOTTOM_PERIM_ROW_START 4
+#define COLOR_WHEEL_COL_8 8
+
+// Verifies displayColorWheelCoarse() illuminates all 32 perimeter pixels in clockwise order at
+// dimmed palette brightness, blinks the cursor pixel on the 500ms timer, lights the 6x8 inner
+// swatch solid in the selected hue at scaled brightness, and caches state to skip redundant updates.
+void test_LedProgressGrid_ColorWheelCoarse(void) {
+    // Align timer so blink is ON (millis() % 1000 > 500)
+    unsigned long currentMod = millis() % (2 * COLOR_WHEEL_TEST_BLINK_OFF_MS);
+    if (currentMod <= COLOR_WHEEL_TEST_BLINK_OFF_MS) {
+        advance_millis(COLOR_WHEEL_TEST_BLINK_ON_MS - currentMod);
+    }
+
+    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
+    grid->displayColorWheelCoarse(COLOR_WHEEL_TEST_CURSOR_COARSE);
+    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+
+    // Cursor at index 5 is (row 0, col 5) with hue 5 * 2048 at full brightness (blink ON)
+    uint32_t cursorHue = static_cast<uint32_t>(COLOR_WHEEL_TEST_CURSOR_COARSE) * COLOR_WHEEL_COARSE_HUE_STEP;
+    uint32_t expectedCursorOn = (cursorHue << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_SOLID;
+    TEST_ASSERT_EQUAL_UINT32(expectedCursorOn, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_0, COL_5)]);
+
+    // Unselected perimeter pixels: index 0 -> (0,0) hue 0, index 10 -> (1,9) hue 10*2048, index 31 -> (1,0) hue 31*2048
+    uint32_t expectedIdx0 = ((COLOR_WHEEL_TEST_COARSE_IDX_0 * COLOR_WHEEL_COARSE_HUE_STEP) << 16) | (MOCK_SATURATION_FULL << 8) | COLOR_WHEEL_TEST_DIM_BRIGHTNESS;
+    uint32_t expectedIdx10 = ((COLOR_WHEEL_TEST_COARSE_IDX_10 * COLOR_WHEEL_COARSE_HUE_STEP) << 16) | (MOCK_SATURATION_FULL << 8) | COLOR_WHEEL_TEST_DIM_BRIGHTNESS;
+    uint32_t expectedIdx31 = ((COLOR_WHEEL_TEST_COARSE_IDX_31 * COLOR_WHEEL_COARSE_HUE_STEP) << 16) | (MOCK_SATURATION_FULL << 8) | COLOR_WHEEL_TEST_DIM_BRIGHTNESS;
+    TEST_ASSERT_EQUAL_UINT32(expectedIdx0, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_0, COL_0)]);
+    TEST_ASSERT_EQUAL_UINT32(expectedIdx10, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_1, COL_9)]);
+    TEST_ASSERT_EQUAL_UINT32(expectedIdx31, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_1, COL_0)]);
+
+    // Inner 6x8 swatch (rows 1..6, cols 1..8) solid in selected hue at full brightness
+    for (int row = COLOR_WHEEL_SWATCH_ROW_START; row <= COLOR_WHEEL_SWATCH_ROW_END; ++row) {
+        for (int col = COLOR_WHEEL_SWATCH_COL_START; col <= COLOR_WHEEL_SWATCH_COL_END; ++col) {
+            TEST_ASSERT_EQUAL_UINT32(expectedCursorOn, mockNeoPixelState[LedProgressGrid::get_pixel_index(row, col)]);
+        }
+    }
+    TEST_ASSERT_EQUAL(EXPECTED_GRID_NUM_PIXELS, (int)mockNeoPixelState.size());
+
+    // Repeated call with same cursor & blink phase skips show()
+    grid->displayColorWheelCoarse(COLOR_WHEEL_TEST_CURSOR_COARSE);
+    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+
+    // Advance 500ms so blink flips OFF -> triggers refresh and turns cursor pixel OFF while swatch stays lit
+    advance_millis(COLOR_WHEEL_TEST_BLINK_OFF_MS);
+    grid->displayColorWheelCoarse(COLOR_WHEEL_TEST_CURSOR_COARSE);
+    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE + TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(ROW_0, COL_5)));
+    TEST_ASSERT_EQUAL_UINT32(expectedCursorOn, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_1, COL_4)]);
+
+    // Changing cursor triggers refresh
+    grid->displayColorWheelCoarse(COLOR_WHEEL_TEST_CURSOR_COARSE_NEXT);
+    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE + TEST_SHOW_COUNT_ONE + TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+}
+
+// Verifies displayColorWheelFine() illuminates only the 16-LED top-half open arch, keeps the
+// bottom perimeter completely OFF, blinks the cursor pixel, lights the 6x8 inner swatch in the
+// fine-tuned hue, and respects _brightnessScale.
+void test_LedProgressGrid_ColorWheelFine(void) {
+    grid->setBrightnessScale(TEST_BRIGHTNESS_SCALE_HALF);
+
+    // Align timer so blink is ON (millis() % 1000 > 500)
+    unsigned long currentMod = millis() % (2 * COLOR_WHEEL_TEST_BLINK_OFF_MS);
+    if (currentMod <= COLOR_WHEEL_TEST_BLINK_OFF_MS) {
+        advance_millis(COLOR_WHEEL_TEST_BLINK_ON_MS - currentMod);
+    }
+
+    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
+    grid->displayColorWheelFine(COLOR_WHEEL_TEST_CENTER_HUE, COLOR_WHEEL_TEST_CURSOR_FINE);
+    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+
+    // Arch index 10 corresponds to top edge col 7 -> (0, 7), hue = centerHue + (10 - 8) * 256
+    uint32_t expectedFineHue = COLOR_WHEEL_TEST_CENTER_HUE + ((COLOR_WHEEL_TEST_CURSOR_FINE - COLOR_WHEEL_FINE_MIDPOINT) * COLOR_WHEEL_FINE_HUE_STEP);
+    uint32_t expectedSelectedColor = (expectedFineHue << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_HALF;
+    TEST_ASSERT_EQUAL_UINT32(expectedSelectedColor, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_0, COLOR_WHEEL_TEST_FINE_CURSOR_COL)]);
+
+    // Arch start index 0 -> (3, 0), hue = centerHue - 8 * 256, dimmed half brightness (19)
+    uint32_t expectedArchStartHue = COLOR_WHEEL_TEST_CENTER_HUE - (COLOR_WHEEL_FINE_MIDPOINT * COLOR_WHEEL_FINE_HUE_STEP);
+    uint32_t expectedArchStartColor = (expectedArchStartHue << 16) | (MOCK_SATURATION_FULL << 8) | COLOR_WHEEL_TEST_DIM_BRIGHTNESS_HALF;
+    TEST_ASSERT_EQUAL_UINT32(expectedArchStartColor, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_3, COL_0)]);
+
+    // Arch end index 15 -> (3, 9), hue = centerHue + 7 * 256, dimmed half brightness (19)
+    uint32_t expectedArchEndHue = COLOR_WHEEL_TEST_CENTER_HUE + ((COLOR_WHEEL_FINE_STEPS - 1 - COLOR_WHEEL_FINE_MIDPOINT) * COLOR_WHEEL_FINE_HUE_STEP);
+    uint32_t expectedArchEndColor = (expectedArchEndHue << 16) | (MOCK_SATURATION_FULL << 8) | COLOR_WHEEL_TEST_DIM_BRIGHTNESS_HALF;
+    TEST_ASSERT_EQUAL_UINT32(expectedArchEndColor, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_3, COL_9)]);
+
+    // Inner 6x8 swatch solid in fine-tuned hue at scaled brightness (64)
+    for (int row = COLOR_WHEEL_SWATCH_ROW_START; row <= COLOR_WHEEL_SWATCH_ROW_END; ++row) {
+        for (int col = COLOR_WHEEL_SWATCH_COL_START; col <= COLOR_WHEEL_SWATCH_COL_END; ++col) {
+            TEST_ASSERT_EQUAL_UINT32(expectedSelectedColor, mockNeoPixelState[LedProgressGrid::get_pixel_index(row, col)]);
+        }
+    }
+
+    // Bottom perimeter completely OFF: (4..7, 0), (4..7, 9), and (7, 1..8)
+    for (int row = COLOR_WHEEL_BOTTOM_PERIM_ROW_START; row < EXPECTED_GRID_ROWS; ++row) {
+        TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(row, COL_0)));
+        TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(row, COL_9)));
+    }
+    for (int col = COLOR_WHEEL_SWATCH_COL_START; col <= COLOR_WHEEL_COL_8; ++col) {
+        TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(ROW_7, col)));
+    }
+
+    TEST_ASSERT_EQUAL(COLOR_WHEEL_FINE_ARCH_EXPECTED_LIT_BLINK_ON, (int)mockNeoPixelState.size());
+
+    // Flip blink OFF -> cursor pixel turns OFF
+    advance_millis(COLOR_WHEEL_TEST_BLINK_OFF_MS);
+    grid->displayColorWheelFine(COLOR_WHEEL_TEST_CENTER_HUE, COLOR_WHEEL_TEST_CURSOR_FINE);
+    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(ROW_0, COLOR_WHEEL_TEST_FINE_CURSOR_COL)));
+    TEST_ASSERT_EQUAL(COLOR_WHEEL_FINE_ARCH_EXPECTED_LIT_BLINK_OFF, (int)mockNeoPixelState.size());
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_LedProgressGrid_InitialState);
@@ -422,5 +551,7 @@ int main(void) {
     RUN_TEST(test_LedProgressGrid_SerpentinePixelIndex);
     RUN_TEST(test_LedProgressGrid_TenColumnProgressFill);
     RUN_TEST(test_LedProgressGrid_BrightnessScale_AndPreview);
+    RUN_TEST(test_LedProgressGrid_ColorWheelCoarse);
+    RUN_TEST(test_LedProgressGrid_ColorWheelFine);
     return UNITY_END();
 }

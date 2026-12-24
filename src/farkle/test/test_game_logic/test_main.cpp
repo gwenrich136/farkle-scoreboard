@@ -3,6 +3,7 @@
 #include "small_tests/test_StartupPhase.h"
 #include "small_tests/test_SettingsPhases.h"
 #include "small_tests/test_TargetScoreSelectionPhase.h"
+#include "small_tests/test_ColorSelectionPhase.h"
 #include "small_tests/test_PlayerSelectionPhase.h"
 #include "small_tests/test_WaitingPhase.h"
 #include "small_tests/test_FarklingPhase.h"
@@ -30,6 +31,7 @@ void test_runner() {
     run_startup_phase_tests();
     run_settings_phases_tests();
     run_target_score_selection_phase_tests();
+    run_color_selection_phase_tests();
     run_player_selection_phase_tests();
     run_waiting_phase_tests();
     run_farkling_phase_tests();

@@ -1,6 +1,10 @@
 #include "TextDisplayV2.h"
 
-TextDisplayV2::TextDisplayV2(int cs, int dc, int res, int blk) : captured_hue(0xFFFF) {
+TextDisplayV2::TextDisplayV2(int cs, int dc, int res, int blk)
+    : captured_hue(0xFFFF),
+      colorSelection_called(false),
+      colorSelection_callCount(0),
+      captured_colorSelectionHue(0) {
     // Constructor can be empty for the mock
 }
 
@@ -16,6 +20,15 @@ void TextDisplayV2::print(const char* message, uint16_t hue) {
 void TextDisplayV2::printSelectionScreen(const char* selectionTitle, const char* selectionItem, uint16_t hue) {
     captured_title = selectionTitle;
     captured_item = selectionItem;
+    captured_hue = hue;
+}
+
+void TextDisplayV2::printColorSelectionScreen(const char* title, uint16_t hue) {
+    colorSelection_called = true;
+    colorSelection_callCount++;
+    captured_colorSelectionTitle = title;
+    captured_colorSelectionHue = hue;
+    captured_title = title;
     captured_hue = hue;
 }
 

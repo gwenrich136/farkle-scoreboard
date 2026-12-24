@@ -10,6 +10,10 @@ public:
     std::string captured_title;
     std::string captured_item;
     uint16_t captured_hue;
+    bool colorSelection_called;
+    int colorSelection_callCount;
+    std::string captured_colorSelectionTitle;
+    uint16_t captured_colorSelectionHue;
 
     std::string captured_p1Place;
     std::string captured_p1Name;
@@ -22,6 +26,7 @@ public:
     void begin();
     void print(const char* message, uint16_t hue = 0xFFFF);
     void printSelectionScreen(const char* selectionTitle, const char* selectionItem, uint16_t hue = 0xFFFF);
+    void printColorSelectionScreen(const char* title, uint16_t hue);
     void printHeadToHeadScreen(const char* p1Place, const std::string* p1Name, uint16_t p1Hue, const char* p2Place, const std::string* p2Name, uint16_t p2Hue);
 };
 

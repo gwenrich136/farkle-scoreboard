@@ -8,7 +8,8 @@
 void setup_and_transition_to_player_selection(Game& game) {
     game.setup();
     simulateButtonPress(game, ButtonAction::SELECT); // Transition from StartupPhase to TargetScore
-    simulateButtonPress(game, ButtonAction::SELECT); // Transition from TargetScore to PlayerSelection
+    simulateButtonPress(game, ButtonAction::SELECT); // Transition from TargetScore to ColorSelection
+    simulateButtonPress(game, ButtonAction::FARKLE); // Fast-skip ColorSelection to PlayerSelection
     game.loop(); // Run one extra loop to allow MemoryCard to initialize
 }
 

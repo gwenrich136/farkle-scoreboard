@@ -3,12 +3,27 @@
 #include <Fonts/FreeSans12pt7b.h>
 #include <Fonts/FreeSans9pt7b.h>
 #include <math.h>
+#include <cstdio>
 #include <cstring>
 
 // Arrow geometry
 #define ARROW_WIDTH 20
 #define ARROW_HEIGHT 12
 #define ARROW_SPACING 15
+
+// Color selection screen layout
+#define COLOR_SCREEN_TITLE_Y 40
+#define COLOR_SCREEN_DYNAMIC_TOP_Y 70
+#define COLOR_SCREEN_DEG_Y 132
+#define COLOR_SCREEN_HEX_Y 182
+#define COLOR_DEGREE_CIRCLE_RADIUS 3
+#define COLOR_DEGREE_CIRCLE_OFFSET_X 6
+#define COLOR_DEGREE_CIRCLE_OFFSET_Y 4
+#define COLOR_HUE_DEGREES_MAX 360u
+#define COLOR_HUE_HALF_STEP 32768u
+#define COLOR_HUE_RANGE 65536u
+#define COLOR_DEG_BUFFER_SIZE 8
+#define COLOR_HEX_BUFFER_SIZE 10
 
 TextDisplayV2::TextDisplayV2(int cs, int dc, int res, int blk)
     : _display(cs, dc, res), _blkPin(blk), _currentMode(DisplayModeV2::NONE), _lastHue(0xFFFF)
@@ -113,6 +128,77 @@ void TextDisplayV2::printSelectionScreen(const char* selectionTitle, const char*
     if (needsFullRedraw) {
         drawSelectionArrows(itemY, itemH);
     }
+}
+
+void TextDisplayV2::printColorSelectionScreen(const char* title, uint16_t hue)
+{
+    if (_currentMode == DisplayModeV2::COLOR_SELECTION &&
+        strcmp(_lastTitle, title) == 0 &&
+        _lastHue == hue) {
+        return;
+    }
+
+    bool needsFullRedraw = (_currentMode != DisplayModeV2::COLOR_SELECTION) ||
+                           (strcmp(_lastTitle, title) != 0);
+
+    if (needsFullRedraw) {
+        _display.fillScreen(ST77XX_BLACK);
+    } else {
+        _display.fillRect(0, COLOR_SCREEN_DYNAMIC_TOP_Y, LCD_WIDTH, LCD_HEIGHT - COLOR_SCREEN_DYNAMIC_TOP_Y, ST77XX_BLACK);
+    }
+
+    _currentMode = DisplayModeV2::COLOR_SELECTION;
+    strncpy(_lastTitle, title, sizeof(_lastTitle) - 1);
+    _lastTitle[sizeof(_lastTitle) - 1] = '\0';
+    _lastHue = hue;
+
+    if (needsFullRedraw) {
+        _display.setFont(&FreeSans12pt7b);
+        int16_t x1, y1;
+        uint16_t w, h;
+        _display.getTextBounds(title, 0, 0, &x1, &y1, &w, &h);
+        int16_t titleX = LCD_CENTER_X - (w / 2);
+        _display.setTextColor(ST77XX_WHITE);
+        _display.setCursor(titleX, COLOR_SCREEN_TITLE_Y);
+        _display.print(title);
+    }
+
+    // Always treat hue as a real HSV hue (never the 0xFFFF white sentinel).
+    uint16_t hueColor = colorHSVtoRGB565(hue);
+
+    // Format rounded Hue in degrees (0..359)
+    uint16_t degrees = static_cast<uint16_t>((((static_cast<uint32_t>(hue) * COLOR_HUE_DEGREES_MAX) + COLOR_HUE_HALF_STEP) / COLOR_HUE_RANGE) % COLOR_HUE_DEGREES_MAX);
+    char degStr[COLOR_DEG_BUFFER_SIZE];
+    snprintf(degStr, sizeof(degStr), "%u", degrees);
+
+    _display.setFont(&FreeSans18pt7b);
+    _display.setTextColor(hueColor);
+    int16_t degX1, degY1;
+    uint16_t degW, degH;
+    _display.getTextBounds(degStr, 0, 0, &degX1, &degY1, &degW, &degH);
+    int16_t degX = LCD_CENTER_X - (degW / 2);
+    _display.setCursor(degX, COLOR_SCREEN_DEG_Y);
+    _display.print(degStr);
+
+    // Draw a small degree circle to the upper-right of the last digit (FreeSans18pt7b is 7-bit ASCII)
+    int16_t circleX = degX + degW + COLOR_DEGREE_CIRCLE_OFFSET_X;
+    int16_t circleY = COLOR_SCREEN_DEG_Y - degH + COLOR_DEGREE_CIRCLE_OFFSET_Y;
+    _display.drawCircle(circleX, circleY, COLOR_DEGREE_CIRCLE_RADIUS, hueColor);
+
+    // Format standard 0-255 #RRGGBB hex string underneath
+    uint8_t r8, g8, b8;
+    colorHSVtoRGB888(hue, r8, g8, b8);
+    char hexStr[COLOR_HEX_BUFFER_SIZE];
+    snprintf(hexStr, sizeof(hexStr), "#%02X%02X%02X", r8, g8, b8);
+
+    _display.setFont(&FreeSans12pt7b);
+    _display.setTextColor(hueColor);
+    int16_t hexX1, hexY1;
+    uint16_t hexW, hexH;
+    _display.getTextBounds(hexStr, 0, 0, &hexX1, &hexY1, &hexW, &hexH);
+    int16_t hexX = LCD_CENTER_X - (hexW / 2);
+    _display.setCursor(hexX, COLOR_SCREEN_HEX_Y);
+    _display.print(hexStr);
 }
 
 void TextDisplayV2::printHeadToHeadScreen(const char* p1Place, const std::string* p1Name, uint16_t p1Hue, const char* p2Place, const std::string* p2Name, uint16_t p2Hue)
@@ -289,26 +375,36 @@ void TextDisplayV2::drawArrow(int x, int y, bool up, uint16_t color) {
     }
 }
 
-uint16_t TextDisplayV2::colorHSVtoRGB565(uint16_t hue) {
-    // Basic conversion from hue (0-65535) to RGB565 with max saturation & value
-    // We do not rely on standard HSV-to-RGB library here to avoid external heavy dependencies.
-    // The following code efficiently maps 0-65535 to an RGB565 short using standard algorithms.
+void TextDisplayV2::colorHSVtoRGBFloat(uint16_t hue, float& outR, float& outG, float& outB) {
+    // Basic conversion from hue (0-65535) to normalized RGB with max saturation & value.
     float h = (hue / 65535.0f) * 360.0f;
     float c = 1.0f;
-    float x = c * (1.0f - abs(fmod(h / 60.0f, 2.0f) - 1.0f));
-    float m = 0.0f;
+    float x = c * (1.0f - fabs(fmod(h / 60.0f, 2.0f) - 1.0f));
 
+    if (h >= 0 && h < 60) { outR = c; outG = x; outB = 0; }
+    else if (h >= 60 && h < 120) { outR = x; outG = c; outB = 0; }
+    else if (h >= 120 && h < 180) { outR = 0; outG = c; outB = x; }
+    else if (h >= 180 && h < 240) { outR = 0; outG = x; outB = c; }
+    else if (h >= 240 && h < 300) { outR = x; outG = 0; outB = c; }
+    else { outR = c; outG = 0; outB = x; }
+}
+
+uint16_t TextDisplayV2::colorHSVtoRGB565(uint16_t hue) {
     float r = 0, g = 0, b = 0;
-    if (h >= 0 && h < 60) { r = c; g = x; b = 0; }
-    else if (h >= 60 && h < 120) { r = x; g = c; b = 0; }
-    else if (h >= 120 && h < 180) { r = 0; g = c; b = x; }
-    else if (h >= 180 && h < 240) { r = 0; g = x; b = c; }
-    else if (h >= 240 && h < 300) { r = x; g = 0; b = c; }
-    else { r = c; g = 0; b = x; }
+    colorHSVtoRGBFloat(hue, r, g, b);
 
-    uint8_t R5 = (r + m) * 31;
-    uint8_t G6 = (g + m) * 63;
-    uint8_t B5 = (b + m) * 31;
+    uint8_t R5 = static_cast<uint8_t>(r * 31.0f);
+    uint8_t G6 = static_cast<uint8_t>(g * 63.0f);
+    uint8_t B5 = static_cast<uint8_t>(b * 31.0f);
 
     return (R5 << 11) | (G6 << 5) | B5;
+}
+
+void TextDisplayV2::colorHSVtoRGB888(uint16_t hue, uint8_t& outR, uint8_t& outG, uint8_t& outB) {
+    float r = 0, g = 0, b = 0;
+    colorHSVtoRGBFloat(hue, r, g, b);
+
+    outR = static_cast<uint8_t>(roundf(r * 255.0f));
+    outG = static_cast<uint8_t>(roundf(g * 255.0f));
+    outB = static_cast<uint8_t>(roundf(b * 255.0f));
 }

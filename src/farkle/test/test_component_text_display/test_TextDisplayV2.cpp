@@ -7,6 +7,7 @@
 extern std::vector<MockAdafruitPrintCall> mockAdafruitPrintCalls;
 extern std::vector<MockAdafruitDrawLineCall> mockAdafruitDrawLineCalls;
 extern std::vector<MockAdafruitFillRectCall> mockAdafruitFillRectCalls;
+extern std::vector<MockAdafruitDrawCircleCall> mockAdafruitDrawCircleCalls;
 extern int mockAdafruitInitCount;
 extern int mockAdafruitSetRotationCount;
 extern int mockAdafruitFillScreenCount;
@@ -17,6 +18,7 @@ void setUp(void) {
     mockAdafruitPrintCalls.clear();
     mockAdafruitDrawLineCalls.clear();
     mockAdafruitFillRectCalls.clear();
+    mockAdafruitDrawCircleCalls.clear();
     mockAdafruitInitCount = 0;
     mockAdafruitSetRotationCount = 0;
     mockAdafruitFillScreenCount = 0;
@@ -115,6 +117,80 @@ void test_colorHSVtoRGB565(void) {
     TEST_ASSERT_TRUE((red & 0xF800) == 0xF800);
 }
 
+#define COLOR_TEST_HUE_RED 0u
+#define COLOR_TEST_HUE_GREEN 21845u
+#define COLOR_TEST_HUE_SENTINEL 0xFFFFu
+#define COLOR_TEST_EXPECTED_PRINT_COUNT_FULL 3u
+#define COLOR_TEST_EXPECTED_PRINT_COUNT_PARTIAL 2u
+#define COLOR_TEST_EXPECTED_CIRCLE_COUNT_ONE 1u
+#define COLOR_TEST_EXPECTED_FILLSCREEN_ONE 1
+#define COLOR_TEST_EXPECTED_FILLSCREEN_TWO 2
+#define COLOR_TEST_CIRCLE_RADIUS 3
+#define COLOR_TEST_IDX_TITLE 0
+#define COLOR_TEST_IDX_DEG 1
+#define COLOR_TEST_IDX_HEX 2
+
+// Verifies printColorSelectionScreen renders title, hue degrees with a drawn degree circle,
+// and standard 0-255 #RRGGBB hex tinted in RGB565, treating 0xFFFF as a real hue (not white).
+void test_printColorSelectionScreen(void) {
+    textDisplayV2->printColorSelectionScreen("Starting Color", COLOR_TEST_HUE_GREEN);
+
+    uint16_t expectedGreen565 = TextDisplayV2::colorHSVtoRGB565(COLOR_TEST_HUE_GREEN);
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_PRINT_COUNT_FULL, mockAdafruitPrintCalls.size());
+    TEST_ASSERT_EQUAL_STRING("Starting Color", mockAdafruitPrintCalls[COLOR_TEST_IDX_TITLE].str.c_str());
+    TEST_ASSERT_EQUAL_UINT16(ST77XX_WHITE, mockAdafruitPrintCalls[COLOR_TEST_IDX_TITLE].color);
+    TEST_ASSERT_EQUAL_STRING("120", mockAdafruitPrintCalls[COLOR_TEST_IDX_DEG].str.c_str());
+    TEST_ASSERT_EQUAL_UINT16(expectedGreen565, mockAdafruitPrintCalls[COLOR_TEST_IDX_DEG].color);
+    TEST_ASSERT_EQUAL_STRING("#00FF00", mockAdafruitPrintCalls[COLOR_TEST_IDX_HEX].str.c_str());
+    TEST_ASSERT_EQUAL_UINT16(expectedGreen565, mockAdafruitPrintCalls[COLOR_TEST_IDX_HEX].color);
+
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_CIRCLE_COUNT_ONE, mockAdafruitDrawCircleCalls.size());
+    TEST_ASSERT_EQUAL_INT16(COLOR_TEST_CIRCLE_RADIUS, mockAdafruitDrawCircleCalls[0].r);
+    TEST_ASSERT_EQUAL_UINT16(expectedGreen565, mockAdafruitDrawCircleCalls[0].color);
+
+    // 0xFFFF must be treated as a real HSV hue (~360 deg -> 0 deg red), never ST77XX_WHITE
+    mockAdafruitPrintCalls.clear();
+    mockAdafruitDrawCircleCalls.clear();
+    textDisplayV2->printColorSelectionScreen("Fine Tune Color", COLOR_TEST_HUE_SENTINEL);
+
+    uint16_t expectedRed565 = TextDisplayV2::colorHSVtoRGB565(COLOR_TEST_HUE_SENTINEL);
+    TEST_ASSERT_NOT_EQUAL(ST77XX_WHITE, expectedRed565);
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_PRINT_COUNT_FULL, mockAdafruitPrintCalls.size());
+    TEST_ASSERT_EQUAL_STRING("Fine Tune Color", mockAdafruitPrintCalls[COLOR_TEST_IDX_TITLE].str.c_str());
+    TEST_ASSERT_EQUAL_STRING("0", mockAdafruitPrintCalls[COLOR_TEST_IDX_DEG].str.c_str());
+    TEST_ASSERT_EQUAL_UINT16(expectedRed565, mockAdafruitPrintCalls[COLOR_TEST_IDX_DEG].color);
+    TEST_ASSERT_EQUAL_STRING("#FF0000", mockAdafruitPrintCalls[COLOR_TEST_IDX_HEX].str.c_str());
+    TEST_ASSERT_EQUAL_UINT16(expectedRed565, mockAdafruitPrintCalls[COLOR_TEST_IDX_HEX].color);
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_CIRCLE_COUNT_ONE, mockAdafruitDrawCircleCalls.size());
+}
+
+// Verifies identical (title, hue) calls skip SPI redraws, changing hue alone refreshes only the
+// dynamic readout region without fillScreen, and changing title triggers a full redraw.
+void test_printColorSelectionScreen_caching(void) {
+    textDisplayV2->printColorSelectionScreen("Starting Color", COLOR_TEST_HUE_RED);
+    size_t printsAfterFirst = mockAdafruitPrintCalls.size();
+    size_t circlesAfterFirst = mockAdafruitDrawCircleCalls.size();
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_FILLSCREEN_ONE, mockAdafruitFillScreenCount);
+
+    // Exact duplicate call -> no SPI redraw
+    textDisplayV2->printColorSelectionScreen("Starting Color", COLOR_TEST_HUE_RED);
+    TEST_ASSERT_EQUAL(printsAfterFirst, mockAdafruitPrintCalls.size());
+    TEST_ASSERT_EQUAL(circlesAfterFirst, mockAdafruitDrawCircleCalls.size());
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_FILLSCREEN_ONE, mockAdafruitFillScreenCount);
+
+    // Same title, different hue -> partial redraw (fillRect for dynamic region, no fillScreen, only deg + hex printed)
+    size_t fillRectsBeforeHueChange = mockAdafruitFillRectCalls.size();
+    textDisplayV2->printColorSelectionScreen("Starting Color", COLOR_TEST_HUE_GREEN);
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_FILLSCREEN_ONE, mockAdafruitFillScreenCount);
+    TEST_ASSERT_EQUAL(fillRectsBeforeHueChange + 1, mockAdafruitFillRectCalls.size());
+    TEST_ASSERT_EQUAL(printsAfterFirst + COLOR_TEST_EXPECTED_PRINT_COUNT_PARTIAL, mockAdafruitPrintCalls.size());
+    TEST_ASSERT_EQUAL(circlesAfterFirst + COLOR_TEST_EXPECTED_CIRCLE_COUNT_ONE, mockAdafruitDrawCircleCalls.size());
+
+    // Different title -> full redraw (fillScreen incremented)
+    textDisplayV2->printColorSelectionScreen("Fine Tune Color", COLOR_TEST_HUE_GREEN);
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_FILLSCREEN_TWO, mockAdafruitFillScreenCount);
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_begin);
@@ -124,6 +200,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_mode_switching);
     RUN_TEST(test_selection_screen_caching);
     RUN_TEST(test_colorHSVtoRGB565);
+    RUN_TEST(test_printColorSelectionScreen);
+    RUN_TEST(test_printColorSelectionScreen_caching);
     UNITY_END();
     return 0;
 }

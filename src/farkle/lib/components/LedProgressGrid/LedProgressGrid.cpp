@@ -7,7 +7,13 @@
 #define BLINK_HALF_PERIOD 500
 #define FULL_SATURATION 255
 #define DEFAULT_BRIGHTNESS 128
+#define COLOR_WHEEL_DIM_BRIGHTNESS 38
 #define HUE_WHEEL_SIZE 65536
+#define SWATCH_ROW_START 1
+#define SWATCH_ROW_END 6
+#define SWATCH_COL_START 1
+#define SWATCH_COL_END 8
+#define FINE_ARCH_SIDE_MAX_ROW 3
 
 static_assert(GRID_ROWS <= MAX_PLAYERS, "GRID_ROWS must fit within State::scores");
 
@@ -142,6 +148,120 @@ void LedProgressGrid::displayBrightnessPreview() {
       _pixels.setPixelColor(get_pixel_index(row, col), color);
     }
   }
+
+  showNeoPixels(_pixels);
+}
+
+void LedProgressGrid::setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor, uint8_t dimBrightness, uint8_t fullBrightness) {
+  if (isCursor) {
+    if (_isBlinkOn) {
+      _pixels.setPixelColor(get_pixel_index(row, col), _pixels.ColorHSV(hue, FULL_SATURATION, fullBrightness));
+    }
+    return;
+  }
+  _pixels.setPixelColor(get_pixel_index(row, col), _pixels.ColorHSV(hue, FULL_SATURATION, dimBrightness));
+}
+
+void LedProgressGrid::fillColorWheelSwatch(uint16_t hue, uint8_t brightness) {
+  uint32_t swatchColor = _pixels.ColorHSV(hue, FULL_SATURATION, brightness);
+  for (int row = SWATCH_ROW_START; row <= SWATCH_ROW_END; ++row) {
+    for (int col = SWATCH_COL_START; col <= SWATCH_COL_END; ++col) {
+      _pixels.setPixelColor(get_pixel_index(row, col), swatchColor);
+    }
+  }
+}
+
+void LedProgressGrid::displayColorWheelCoarse(int cursorIndex) {
+  if (cursorIndex < 0) cursorIndex = 0;
+  if (cursorIndex >= COLOR_WHEEL_COARSE_STEPS) cursorIndex = COLOR_WHEEL_COARSE_STEPS - 1;
+
+  _isBlinkOn = millis() % (2 * BLINK_HALF_PERIOD) > BLINK_HALF_PERIOD;
+
+  State wheelState;
+  wheelState.mode = DisplayMode::COLOR_WHEEL_COARSE;
+  wheelState.cursorIndex = cursorIndex;
+  wheelState.isBlinkOn = _isBlinkOn;
+  wheelState.isDirty = false;
+
+  if (!shouldRefresh(wheelState)) {
+    return;
+  }
+
+  _pixels.clear();
+
+  uint8_t fullBrightness = getScaledBrightness(DEFAULT_BRIGHTNESS);
+  uint8_t dimBrightness = getScaledBrightness(COLOR_WHEEL_DIM_BRIGHTNESS);
+
+  int idx = 0;
+  // Top edge: (0, 0..9)
+  for (int col = 0; col < GRID_COLS; ++col, ++idx) {
+    uint16_t hue = static_cast<uint16_t>(static_cast<uint32_t>(idx) * COLOR_WHEEL_COARSE_HUE_STEP);
+    setColorWheelPixel(0, col, hue, idx == cursorIndex, dimBrightness, fullBrightness);
+  }
+  // Right edge: (1..7, 9)
+  for (int row = 1; row < GRID_ROWS; ++row, ++idx) {
+    uint16_t hue = static_cast<uint16_t>(static_cast<uint32_t>(idx) * COLOR_WHEEL_COARSE_HUE_STEP);
+    setColorWheelPixel(row, GRID_COLS - 1, hue, idx == cursorIndex, dimBrightness, fullBrightness);
+  }
+  // Bottom edge: (7, 8..0)
+  for (int col = GRID_COLS - 2; col >= 0; --col, ++idx) {
+    uint16_t hue = static_cast<uint16_t>(static_cast<uint32_t>(idx) * COLOR_WHEEL_COARSE_HUE_STEP);
+    setColorWheelPixel(GRID_ROWS - 1, col, hue, idx == cursorIndex, dimBrightness, fullBrightness);
+  }
+  // Left edge: (6..1, 0)
+  for (int row = GRID_ROWS - 2; row >= 1; --row, ++idx) {
+    uint16_t hue = static_cast<uint16_t>(static_cast<uint32_t>(idx) * COLOR_WHEEL_COARSE_HUE_STEP);
+    setColorWheelPixel(row, 0, hue, idx == cursorIndex, dimBrightness, fullBrightness);
+  }
+
+  uint16_t selectedHue = static_cast<uint16_t>(static_cast<uint32_t>(cursorIndex) * COLOR_WHEEL_COARSE_HUE_STEP);
+  fillColorWheelSwatch(selectedHue, fullBrightness);
+
+  showNeoPixels(_pixels);
+}
+
+void LedProgressGrid::displayColorWheelFine(uint16_t centerHue, int cursorIndex) {
+  if (cursorIndex < 0) cursorIndex = 0;
+  if (cursorIndex >= COLOR_WHEEL_FINE_STEPS) cursorIndex = COLOR_WHEEL_FINE_STEPS - 1;
+
+  _isBlinkOn = millis() % (2 * BLINK_HALF_PERIOD) > BLINK_HALF_PERIOD;
+
+  State wheelState;
+  wheelState.mode = DisplayMode::COLOR_WHEEL_FINE;
+  wheelState.centerHue = centerHue;
+  wheelState.cursorIndex = cursorIndex;
+  wheelState.isBlinkOn = _isBlinkOn;
+  wheelState.isDirty = false;
+
+  if (!shouldRefresh(wheelState)) {
+    return;
+  }
+
+  _pixels.clear();
+
+  uint8_t fullBrightness = getScaledBrightness(DEFAULT_BRIGHTNESS);
+  uint8_t dimBrightness = getScaledBrightness(COLOR_WHEEL_DIM_BRIGHTNESS);
+
+  auto fineHueAt = [centerHue](int archIdx) -> uint16_t {
+    int32_t offset = static_cast<int32_t>(archIdx - COLOR_WHEEL_FINE_MIDPOINT) * COLOR_WHEEL_FINE_HUE_STEP;
+    return static_cast<uint16_t>((static_cast<int32_t>(centerHue) + offset + HUE_WHEEL_SIZE) % HUE_WHEEL_SIZE);
+  };
+
+  int idx = 0;
+  // Left climb: (3,0), (2,0), (1,0)
+  for (int row = FINE_ARCH_SIDE_MAX_ROW; row >= 1; --row, ++idx) {
+    setColorWheelPixel(row, 0, fineHueAt(idx), idx == cursorIndex, dimBrightness, fullBrightness);
+  }
+  // Top edge: (0, 0..9)
+  for (int col = 0; col < GRID_COLS; ++col, ++idx) {
+    setColorWheelPixel(0, col, fineHueAt(idx), idx == cursorIndex, dimBrightness, fullBrightness);
+  }
+  // Right descent: (1,9), (2,9), (3,9)
+  for (int row = 1; row <= FINE_ARCH_SIDE_MAX_ROW; ++row, ++idx) {
+    setColorWheelPixel(row, GRID_COLS - 1, fineHueAt(idx), idx == cursorIndex, dimBrightness, fullBrightness);
+  }
+
+  fillColorWheelSwatch(fineHueAt(cursorIndex), fullBrightness);
 
   showNeoPixels(_pixels);
 }

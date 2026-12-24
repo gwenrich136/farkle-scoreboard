@@ -19,9 +19,20 @@ enum class DisplayModeV2 {
     NONE,
     MESSAGE,
     SELECTION,
-    HEAD_TO_HEAD
+    HEAD_TO_HEAD,
+    COLOR_SELECTION
 };
 
+/**
+ * TextDisplayV2
+ *
+ * UI manager for the ST7789 240x240 Color IPS LCD over hardware SPI.
+ *
+ * Responsibilities:
+ * - Render centered messages, selection screens, head-to-head leaderboards, and color selection readouts.
+ * - Convert 16-bit HSV hues to RGB565 and 8-bit RGB hex strings for unified color identity.
+ * - Cache rendered screen state to avoid redundant SPI redraws and support partial region updates.
+ */
 class TextDisplayV2
 {
   public:
@@ -29,10 +40,12 @@ class TextDisplayV2
     void begin();
     void print(const char* message, uint16_t hue = 0xFFFF);
     void printSelectionScreen(const char* selectionTitle, const char* selectionItem, uint16_t hue = 0xFFFF);
+    void printColorSelectionScreen(const char* title, uint16_t hue);
     void printHeadToHeadScreen(const char* p1Place, const std::string* p1Name, uint16_t p1Hue, const char* p2Place, const std::string* p2Name, uint16_t p2Hue);
 
-    // Color conversion utility
+    // Color conversion utilities
     static uint16_t colorHSVtoRGB565(uint16_t hue);
+    static void colorHSVtoRGB888(uint16_t hue, uint8_t& outR, uint8_t& outG, uint8_t& outB);
 
   private:
     Adafruit_ST7789 _display;
@@ -60,6 +73,7 @@ class TextDisplayV2
     void drawSelectionItem(const char* item, uint16_t color, int16_t& itemY, uint16_t& itemH);
     void drawSelectionArrows(int16_t itemY, uint16_t itemH);
     void drawArrow(int x, int y, bool up, uint16_t color);
+    static void colorHSVtoRGBFloat(uint16_t hue, float& outR, float& outG, float& outB);
 };
 
 #endif
