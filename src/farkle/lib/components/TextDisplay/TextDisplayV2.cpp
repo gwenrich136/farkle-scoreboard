@@ -12,8 +12,10 @@
 #define ARROW_HEIGHT 12
 #define ARROW_SPACING 15
 
-// Color selection screen layout
+// Shared screen layout
 #define SCREEN_TITLE_Y 40
+
+// Color selection screen layout
 #define COLOR_SCREEN_DYNAMIC_TOP_Y 70
 #define COLOR_SCREEN_DEG_Y 132
 #define COLOR_SCREEN_HEX_Y 182

@@ -33,7 +33,7 @@ public:
         mockNeoPixelState.clear();
     }
 
-    uint32_t ColorHSV(uint16_t h, uint8_t s, uint8_t v) {
+    static uint32_t ColorHSV(uint16_t h, uint8_t s, uint8_t v) {
         // Simple pack: 0x00HHSVVV (not realistic but sufficient for tests)
         // Hue is 0-65535, so 16 bits.
         return ((uint32_t)h << 16) | ((uint32_t)s << 8) | v;

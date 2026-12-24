@@ -16,7 +16,6 @@
 #define FINE_ARCH_SIDE_MAX_ROW 3
 #define HUE_SEXTANT_COUNT 6.0f
 #define HUE_TRIANGLE_PERIOD 2.0f
-#define HUE_UNIT_ONE 1.0f
 
 static_assert(GRID_ROWS <= MAX_PLAYERS, "GRID_ROWS must fit within State::scores");
 
@@ -125,13 +124,19 @@ void LedProgressGrid::setBrightnessScale(float scale) {
 }
 
 float LedProgressGrid::getHueBrightnessFactor(uint16_t hue) {
+  // Triangle wave across the 6 HSV sextants: 0 at R/G/B primaries (1 die lit),
+  // 1 at Y/C/M secondary corners (2 dice lit, appearing brighter than primaries).
   float sextantPos = (static_cast<float>(hue) / static_cast<float>(HUE_MAX_16BIT)) * HUE_SEXTANT_COUNT;
-  float mixedFactor = HUE_UNIT_ONE - fabsf(fmodf(sextantPos, HUE_TRIANGLE_PERIOD) - HUE_UNIT_ONE);
-  return HUE_UNIT_ONE / (HUE_UNIT_ONE + (HUE_MIXED_BRIGHTNESS_FACTOR * mixedFactor));
+  float mixedFactor = 1.0f - fabsf(fmodf(sextantPos, HUE_TRIANGLE_PERIOD) - 1.0f);
+  return 1.0f / (1.0f + (HUE_MIXED_BRIGHTNESS_FACTOR * mixedFactor));
 }
 
 uint8_t LedProgressGrid::getCompensatedBrightness(uint16_t hue, uint8_t baseBrightness) const {
   return scaleBrightnessByte(baseBrightness, _brightnessScale * getHueBrightnessFactor(hue));
+}
+
+uint32_t LedProgressGrid::getCompensatedColor(uint16_t hue, uint8_t baseBrightness) const {
+  return _pixels.ColorHSV(hue, FULL_SATURATION, getCompensatedBrightness(hue, baseBrightness));
 }
 
 void LedProgressGrid::updateBlinkState() {
@@ -155,8 +160,7 @@ void LedProgressGrid::displayBrightnessPreview() {
   // Use saturated hues rather than all-white to stay well below the PCB eFuse limit.
   for (int row = 0; row < GRID_ROWS; ++row) {
     uint16_t hue = static_cast<uint16_t>(row * hueStep);
-    uint8_t brightness = getCompensatedBrightness(hue, DEFAULT_BRIGHTNESS);
-    uint32_t color = _pixels.ColorHSV(hue, FULL_SATURATION, brightness);
+    uint32_t color = getCompensatedColor(hue, DEFAULT_BRIGHTNESS);
     for (int col = 0; col < GRID_COLS; ++col) {
       _pixels.setPixelColor(get_pixel_index(row, col), color);
     }
@@ -166,15 +170,11 @@ void LedProgressGrid::displayBrightnessPreview() {
 }
 
 void LedProgressGrid::setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor) {
-  if (isCursor) {
-    if (_isBlinkOn) {
-      uint8_t fullBrightness = getCompensatedBrightness(hue, DEFAULT_BRIGHTNESS);
-      _pixels.setPixelColor(get_pixel_index(row, col), _pixels.ColorHSV(hue, FULL_SATURATION, fullBrightness));
-    }
+  if (isCursor && !_isBlinkOn) {
     return;
   }
-  uint8_t dimBrightness = getCompensatedBrightness(hue, COLOR_WHEEL_DIM_BRIGHTNESS);
-  _pixels.setPixelColor(get_pixel_index(row, col), _pixels.ColorHSV(hue, FULL_SATURATION, dimBrightness));
+  uint8_t baseBrightness = isCursor ? DEFAULT_BRIGHTNESS : COLOR_WHEEL_DIM_BRIGHTNESS;
+  _pixels.setPixelColor(get_pixel_index(row, col), getCompensatedColor(hue, baseBrightness));
 }
 
 void LedProgressGrid::drawCoarsePerimeter(int cursorIndex) {
@@ -214,8 +214,7 @@ void LedProgressGrid::drawFineArch(uint16_t centerHue, int cursorIndex) {
 }
 
 void LedProgressGrid::fillColorWheelSwatch(uint16_t hue) {
-  uint8_t brightness = getCompensatedBrightness(hue, DEFAULT_BRIGHTNESS);
-  uint32_t swatchColor = _pixels.ColorHSV(hue, FULL_SATURATION, brightness);
+  uint32_t swatchColor = getCompensatedColor(hue, DEFAULT_BRIGHTNESS);
   for (int row = SWATCH_ROW_START; row <= SWATCH_ROW_END; ++row) {
     for (int col = SWATCH_COL_START; col <= SWATCH_COL_END; ++col) {
       _pixels.setPixelColor(get_pixel_index(row, col), swatchColor);

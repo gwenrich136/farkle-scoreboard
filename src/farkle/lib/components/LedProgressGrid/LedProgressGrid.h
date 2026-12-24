@@ -23,7 +23,7 @@
  * - Map logical (row, col) coordinates to physical serpentine pixel indices (0..79).
  * - Render banked and blinking at-risk scores across 10 columns with perceptual gamma correction.
  * - Dynamically scale the display ceiling to max(targetScore, highestPotentialScore).
- * - Scale grid brightness and render a saturated 8-row brightness preview.
+ * - Scale grid brightness, compensate mixed-color apparent brightness across hues, and render a saturated 8-row brightness preview.
  * - Render coarse (32-LED perimeter) and fine (16-LED top arch) color wheel pickers with 6x8 swatch.
  * - Cache rendered state to skip redundant NeoPixel bus updates.
  */
@@ -103,9 +103,10 @@ private:
 
   State _lastState;
 
-  void illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness = 255);
+  void illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness);
   int getRemainderBrightness(float remainder, int fullBrightness);
   uint8_t getCompensatedBrightness(uint16_t hue, uint8_t baseBrightness) const;
+  uint32_t getCompensatedColor(uint16_t hue, uint8_t baseBrightness) const;
   void updateBlinkState();
 
   bool shouldRefresh(const State& newState);
