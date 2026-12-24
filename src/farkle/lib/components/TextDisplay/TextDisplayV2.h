@@ -73,6 +73,8 @@ class TextDisplayV2
     void drawSelectionItem(const char* item, uint16_t color, int16_t& itemY, uint16_t& itemH);
     void drawSelectionArrows(int16_t itemY, uint16_t itemH);
     void drawArrow(int x, int y, bool up, uint16_t color);
+    void drawCenteredText(const char* text, const GFXfont* font, uint16_t color, int16_t baselineY, int16_t* outX = nullptr, uint16_t* outW = nullptr, uint16_t* outH = nullptr);
+    static uint16_t hueToDegrees(uint16_t hue);
     static void colorHSVtoRGBFloat(uint16_t hue, float& outR, float& outG, float& outB);
 };
 

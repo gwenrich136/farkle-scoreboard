@@ -8,7 +8,6 @@
 #define FULL_SATURATION 255
 #define DEFAULT_BRIGHTNESS 128
 #define COLOR_WHEEL_DIM_BRIGHTNESS 38
-#define HUE_WHEEL_SIZE 65536
 #define SWATCH_ROW_START 1
 #define SWATCH_ROW_END 6
 #define SWATCH_COL_START 1
@@ -125,6 +124,17 @@ uint8_t LedProgressGrid::getScaledBrightness(uint8_t baseBrightness) const {
   return scaleBrightnessByte(baseBrightness, _brightnessScale);
 }
 
+LedProgressGrid::WheelBrightness LedProgressGrid::getColorWheelBrightness() const {
+  return {
+    getScaledBrightness(COLOR_WHEEL_DIM_BRIGHTNESS),
+    getScaledBrightness(DEFAULT_BRIGHTNESS)
+  };
+}
+
+void LedProgressGrid::updateBlinkState() {
+  _isBlinkOn = millis() % (2 * BLINK_HALF_PERIOD) > BLINK_HALF_PERIOD;
+}
+
 void LedProgressGrid::displayBrightnessPreview() {
   State previewState;
   previewState.mode = DisplayMode::BRIGHTNESS_PREVIEW;
@@ -138,7 +148,7 @@ void LedProgressGrid::displayBrightnessPreview() {
 
   _pixels.clear();
   uint8_t brightness = getScaledBrightness(DEFAULT_BRIGHTNESS);
-  uint16_t hueStep = HUE_WHEEL_SIZE / GRID_ROWS;
+  uint16_t hueStep = HUE_MAX_16BIT / GRID_ROWS;
 
   // Use saturated hues rather than all-white to stay well below the PCB eFuse limit.
   for (int row = 0; row < GRID_ROWS; ++row) {
@@ -152,14 +162,59 @@ void LedProgressGrid::displayBrightnessPreview() {
   showNeoPixels(_pixels);
 }
 
-void LedProgressGrid::setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor, uint8_t dimBrightness, uint8_t fullBrightness) {
+uint16_t LedProgressGrid::coarseHueAt(int idx) {
+  return static_cast<uint16_t>(static_cast<uint32_t>(idx) * COLOR_WHEEL_COARSE_HUE_STEP);
+}
+
+uint16_t LedProgressGrid::fineHueAt(uint16_t centerHue, int idx) {
+  int32_t offset = static_cast<int32_t>(idx - COLOR_WHEEL_FINE_MIDPOINT) * COLOR_WHEEL_FINE_HUE_STEP;
+  return static_cast<uint16_t>((static_cast<int32_t>(centerHue) + offset + HUE_MAX_16BIT) % HUE_MAX_16BIT);
+}
+
+void LedProgressGrid::setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor, WheelBrightness brightness) {
   if (isCursor) {
     if (_isBlinkOn) {
-      _pixels.setPixelColor(get_pixel_index(row, col), _pixels.ColorHSV(hue, FULL_SATURATION, fullBrightness));
+      _pixels.setPixelColor(get_pixel_index(row, col), _pixels.ColorHSV(hue, FULL_SATURATION, brightness.full));
     }
     return;
   }
-  _pixels.setPixelColor(get_pixel_index(row, col), _pixels.ColorHSV(hue, FULL_SATURATION, dimBrightness));
+  _pixels.setPixelColor(get_pixel_index(row, col), _pixels.ColorHSV(hue, FULL_SATURATION, brightness.dim));
+}
+
+void LedProgressGrid::drawCoarsePerimeter(int cursorIndex, WheelBrightness brightness) {
+  int idx = 0;
+  // Top edge: (0, 0..9)
+  for (int col = 0; col < GRID_COLS; ++col, ++idx) {
+    setColorWheelPixel(0, col, coarseHueAt(idx), idx == cursorIndex, brightness);
+  }
+  // Right edge: (1..7, 9)
+  for (int row = 1; row < GRID_ROWS; ++row, ++idx) {
+    setColorWheelPixel(row, GRID_COLS - 1, coarseHueAt(idx), idx == cursorIndex, brightness);
+  }
+  // Bottom edge: (7, 8..0)
+  for (int col = GRID_COLS - 2; col >= 0; --col, ++idx) {
+    setColorWheelPixel(GRID_ROWS - 1, col, coarseHueAt(idx), idx == cursorIndex, brightness);
+  }
+  // Left edge: (6..1, 0)
+  for (int row = GRID_ROWS - 2; row >= 1; --row, ++idx) {
+    setColorWheelPixel(row, 0, coarseHueAt(idx), idx == cursorIndex, brightness);
+  }
+}
+
+void LedProgressGrid::drawFineArch(uint16_t centerHue, int cursorIndex, WheelBrightness brightness) {
+  int idx = 0;
+  // Left climb: (3,0), (2,0), (1,0)
+  for (int row = FINE_ARCH_SIDE_MAX_ROW; row >= 1; --row, ++idx) {
+    setColorWheelPixel(row, 0, fineHueAt(centerHue, idx), idx == cursorIndex, brightness);
+  }
+  // Top edge: (0, 0..9)
+  for (int col = 0; col < GRID_COLS; ++col, ++idx) {
+    setColorWheelPixel(0, col, fineHueAt(centerHue, idx), idx == cursorIndex, brightness);
+  }
+  // Right descent: (1,9), (2,9), (3,9)
+  for (int row = 1; row <= FINE_ARCH_SIDE_MAX_ROW; ++row, ++idx) {
+    setColorWheelPixel(row, GRID_COLS - 1, fineHueAt(centerHue, idx), idx == cursorIndex, brightness);
+  }
 }
 
 void LedProgressGrid::fillColorWheelSwatch(uint16_t hue, uint8_t brightness) {
@@ -175,48 +230,19 @@ void LedProgressGrid::displayColorWheelCoarse(int cursorIndex) {
   if (cursorIndex < 0) cursorIndex = 0;
   if (cursorIndex >= COLOR_WHEEL_COARSE_STEPS) cursorIndex = COLOR_WHEEL_COARSE_STEPS - 1;
 
-  _isBlinkOn = millis() % (2 * BLINK_HALF_PERIOD) > BLINK_HALF_PERIOD;
+  updateBlinkState();
 
   State wheelState;
   wheelState.mode = DisplayMode::COLOR_WHEEL_COARSE;
   wheelState.cursorIndex = cursorIndex;
   wheelState.isBlinkOn = _isBlinkOn;
   wheelState.isDirty = false;
-
-  if (!shouldRefresh(wheelState)) {
-    return;
-  }
+  if (!shouldRefresh(wheelState)) return;
 
   _pixels.clear();
-
-  uint8_t fullBrightness = getScaledBrightness(DEFAULT_BRIGHTNESS);
-  uint8_t dimBrightness = getScaledBrightness(COLOR_WHEEL_DIM_BRIGHTNESS);
-
-  int idx = 0;
-  // Top edge: (0, 0..9)
-  for (int col = 0; col < GRID_COLS; ++col, ++idx) {
-    uint16_t hue = static_cast<uint16_t>(static_cast<uint32_t>(idx) * COLOR_WHEEL_COARSE_HUE_STEP);
-    setColorWheelPixel(0, col, hue, idx == cursorIndex, dimBrightness, fullBrightness);
-  }
-  // Right edge: (1..7, 9)
-  for (int row = 1; row < GRID_ROWS; ++row, ++idx) {
-    uint16_t hue = static_cast<uint16_t>(static_cast<uint32_t>(idx) * COLOR_WHEEL_COARSE_HUE_STEP);
-    setColorWheelPixel(row, GRID_COLS - 1, hue, idx == cursorIndex, dimBrightness, fullBrightness);
-  }
-  // Bottom edge: (7, 8..0)
-  for (int col = GRID_COLS - 2; col >= 0; --col, ++idx) {
-    uint16_t hue = static_cast<uint16_t>(static_cast<uint32_t>(idx) * COLOR_WHEEL_COARSE_HUE_STEP);
-    setColorWheelPixel(GRID_ROWS - 1, col, hue, idx == cursorIndex, dimBrightness, fullBrightness);
-  }
-  // Left edge: (6..1, 0)
-  for (int row = GRID_ROWS - 2; row >= 1; --row, ++idx) {
-    uint16_t hue = static_cast<uint16_t>(static_cast<uint32_t>(idx) * COLOR_WHEEL_COARSE_HUE_STEP);
-    setColorWheelPixel(row, 0, hue, idx == cursorIndex, dimBrightness, fullBrightness);
-  }
-
-  uint16_t selectedHue = static_cast<uint16_t>(static_cast<uint32_t>(cursorIndex) * COLOR_WHEEL_COARSE_HUE_STEP);
-  fillColorWheelSwatch(selectedHue, fullBrightness);
-
+  WheelBrightness brightness = getColorWheelBrightness();
+  drawCoarsePerimeter(cursorIndex, brightness);
+  fillColorWheelSwatch(coarseHueAt(cursorIndex), brightness.full);
   showNeoPixels(_pixels);
 }
 
@@ -224,7 +250,7 @@ void LedProgressGrid::displayColorWheelFine(uint16_t centerHue, int cursorIndex)
   if (cursorIndex < 0) cursorIndex = 0;
   if (cursorIndex >= COLOR_WHEEL_FINE_STEPS) cursorIndex = COLOR_WHEEL_FINE_STEPS - 1;
 
-  _isBlinkOn = millis() % (2 * BLINK_HALF_PERIOD) > BLINK_HALF_PERIOD;
+  updateBlinkState();
 
   State wheelState;
   wheelState.mode = DisplayMode::COLOR_WHEEL_FINE;
@@ -232,37 +258,12 @@ void LedProgressGrid::displayColorWheelFine(uint16_t centerHue, int cursorIndex)
   wheelState.cursorIndex = cursorIndex;
   wheelState.isBlinkOn = _isBlinkOn;
   wheelState.isDirty = false;
-
-  if (!shouldRefresh(wheelState)) {
-    return;
-  }
+  if (!shouldRefresh(wheelState)) return;
 
   _pixels.clear();
-
-  uint8_t fullBrightness = getScaledBrightness(DEFAULT_BRIGHTNESS);
-  uint8_t dimBrightness = getScaledBrightness(COLOR_WHEEL_DIM_BRIGHTNESS);
-
-  auto fineHueAt = [centerHue](int archIdx) -> uint16_t {
-    int32_t offset = static_cast<int32_t>(archIdx - COLOR_WHEEL_FINE_MIDPOINT) * COLOR_WHEEL_FINE_HUE_STEP;
-    return static_cast<uint16_t>((static_cast<int32_t>(centerHue) + offset + HUE_WHEEL_SIZE) % HUE_WHEEL_SIZE);
-  };
-
-  int idx = 0;
-  // Left climb: (3,0), (2,0), (1,0)
-  for (int row = FINE_ARCH_SIDE_MAX_ROW; row >= 1; --row, ++idx) {
-    setColorWheelPixel(row, 0, fineHueAt(idx), idx == cursorIndex, dimBrightness, fullBrightness);
-  }
-  // Top edge: (0, 0..9)
-  for (int col = 0; col < GRID_COLS; ++col, ++idx) {
-    setColorWheelPixel(0, col, fineHueAt(idx), idx == cursorIndex, dimBrightness, fullBrightness);
-  }
-  // Right descent: (1,9), (2,9), (3,9)
-  for (int row = 1; row <= FINE_ARCH_SIDE_MAX_ROW; ++row, ++idx) {
-    setColorWheelPixel(row, GRID_COLS - 1, fineHueAt(idx), idx == cursorIndex, dimBrightness, fullBrightness);
-  }
-
-  fillColorWheelSwatch(fineHueAt(cursorIndex), fullBrightness);
-
+  WheelBrightness brightness = getColorWheelBrightness();
+  drawFineArch(centerHue, cursorIndex, brightness);
+  fillColorWheelSwatch(fineHueAt(centerHue, cursorIndex), brightness.full);
   showNeoPixels(_pixels);
 }
 
@@ -295,7 +296,7 @@ void LedProgressGrid::update(const int* scores, int playerCount, int currentPlay
     return;
   }
 
-  _isBlinkOn = millis() % (2 * BLINK_HALF_PERIOD) > BLINK_HALF_PERIOD;
+  updateBlinkState();
 
   // 1. Calculate new max score
   int highestScore = 0;
@@ -362,7 +363,7 @@ void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlaye
     isPlayerPending = false;
   }
 
-  _isBlinkOn = millis() % (2 * BLINK_HALF_PERIOD) > BLINK_HALF_PERIOD;
+  updateBlinkState();
 
   State currentState;
   currentState.mode = DisplayMode::PRE_GAME;

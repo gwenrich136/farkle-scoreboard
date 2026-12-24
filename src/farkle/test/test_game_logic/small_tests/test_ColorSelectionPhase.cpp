@@ -143,7 +143,7 @@ void test_ColorSelection_FineStage_Clamping_AndConfirm() {
 }
 
 // Verifies pressing CLEAR in Stage::FINE returns to Stage::COARSE, preserving _coarseIndex
-// without committing prospectiveFirstHue.
+// without committing prospectiveFirstHue, and re-entering FINE resets _fineIndex to midpoint.
 void test_ColorSelection_FineClearReturnsToCoarse() {
     Game game;
     setup_and_transition_to_color_selection(game);
@@ -163,6 +163,47 @@ void test_ColorSelection_FineClearReturnsToCoarse() {
     TEST_ASSERT_EQUAL_INT(savedCoarseIndex, phase->getCoarseIndex());
     TEST_ASSERT_FALSE(game.state.prospectiveFirstHue.has_value());
     TEST_ASSERT_EQUAL_STRING("Starting Color", game.textDisplay.captured_colorSelectionTitle.c_str());
+
+    // Re-entering FINE resets _fineIndex to midpoint (8) matching the exact coarse hue
+    simulateButtonPress(game, ButtonAction::SELECT);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ColorSelectionPhase::Stage::FINE), static_cast<int>(phase->getStage()));
+    TEST_ASSERT_EQUAL_INT(COLOR_WHEEL_FINE_MIDPOINT, phase->getFineIndex());
+    TEST_ASSERT_EQUAL_UINT16(phase->getCoarseHue(), phase->getCurrentHue());
+}
+
+// Verifies BANK is ignored in both COARSE and FINE stages, and FARKLE is ignored in Stage::FINE
+// (does not commit prospectiveFirstHue or transition out of ColorSelectionPhase).
+void test_ColorSelection_IgnoredButtons() {
+    Game game;
+    setup_and_transition_to_color_selection(game);
+
+    ColorSelectionPhase* phase = game.getPhase<ColorSelectionPhase>();
+    int initialCoarseIndex = phase->getCoarseIndex();
+
+    // BANK in COARSE is a no-op
+    simulateButtonPress(game, ButtonAction::BANK);
+    TEST_ASSERT_EQUAL_PTR(phase, game.currentPhase);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ColorSelectionPhase::Stage::COARSE), static_cast<int>(phase->getStage()));
+    TEST_ASSERT_EQUAL_INT(initialCoarseIndex, phase->getCoarseIndex());
+    TEST_ASSERT_FALSE(game.state.prospectiveFirstHue.has_value());
+
+    // Enter FINE
+    simulateButtonPress(game, ButtonAction::SELECT);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ColorSelectionPhase::Stage::FINE), static_cast<int>(phase->getStage()));
+
+    // BANK in FINE is a no-op
+    simulateButtonPress(game, ButtonAction::BANK);
+    TEST_ASSERT_EQUAL_PTR(phase, game.currentPhase);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ColorSelectionPhase::Stage::FINE), static_cast<int>(phase->getStage()));
+    TEST_ASSERT_EQUAL_INT(COLOR_WHEEL_FINE_MIDPOINT, phase->getFineIndex());
+    TEST_ASSERT_FALSE(game.state.prospectiveFirstHue.has_value());
+
+    // FARKLE in FINE is a no-op
+    simulateButtonPress(game, ButtonAction::FARKLE);
+    TEST_ASSERT_EQUAL_PTR(phase, game.currentPhase);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ColorSelectionPhase::Stage::FINE), static_cast<int>(phase->getStage()));
+    TEST_ASSERT_EQUAL_INT(COLOR_WHEEL_FINE_MIDPOINT, phase->getFineIndex());
+    TEST_ASSERT_FALSE(game.state.prospectiveFirstHue.has_value());
 }
 
 // Verifies fine-tuning near hue 0 wraps cleanly modulo 65536 and never produces
@@ -205,5 +246,6 @@ void run_color_selection_phase_tests() {
     RUN_TEST(test_ColorSelection_CoarseClearReturnsToTargetScore);
     RUN_TEST(test_ColorSelection_FineStage_Clamping_AndConfirm);
     RUN_TEST(test_ColorSelection_FineClearReturnsToCoarse);
+    RUN_TEST(test_ColorSelection_IgnoredButtons);
     RUN_TEST(test_ColorSelection_HueWrapAndSentinelSafety);
 }

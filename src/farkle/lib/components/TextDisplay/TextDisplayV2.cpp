@@ -1,4 +1,5 @@
 #include "TextDisplayV2.h"
+#include "GameConstants.h"
 #include <Fonts/FreeSans18pt7b.h>
 #include <Fonts/FreeSans12pt7b.h>
 #include <Fonts/FreeSans9pt7b.h>
@@ -21,9 +22,16 @@
 #define COLOR_DEGREE_CIRCLE_OFFSET_Y 4
 #define COLOR_HUE_DEGREES_MAX 360u
 #define COLOR_HUE_HALF_STEP 32768u
-#define COLOR_HUE_RANGE 65536u
 #define COLOR_DEG_BUFFER_SIZE 8
 #define COLOR_HEX_BUFFER_SIZE 10
+
+// HSV to RGB conversion constants
+#define HSV_HUE_MAX_FLOAT 65535.0f
+#define HSV_DEGREES_MAX_FLOAT 360.0f
+#define HSV_SEXTANT_DEGREES 60.0f
+#define RGB888_CHANNEL_MAX_FLOAT 255.0f
+#define RGB565_RB_MAX_FLOAT 31.0f
+#define RGB565_G_MAX_FLOAT 63.0f
 
 TextDisplayV2::TextDisplayV2(int cs, int dc, int res, int blk)
     : _display(cs, dc, res), _blkPin(blk), _currentMode(DisplayModeV2::NONE), _lastHue(0xFFFF)
@@ -153,32 +161,19 @@ void TextDisplayV2::printColorSelectionScreen(const char* title, uint16_t hue)
     _lastHue = hue;
 
     if (needsFullRedraw) {
-        _display.setFont(&FreeSans12pt7b);
-        int16_t x1, y1;
-        uint16_t w, h;
-        _display.getTextBounds(title, 0, 0, &x1, &y1, &w, &h);
-        int16_t titleX = LCD_CENTER_X - (w / 2);
-        _display.setTextColor(ST77XX_WHITE);
-        _display.setCursor(titleX, COLOR_SCREEN_TITLE_Y);
-        _display.print(title);
+        drawCenteredText(title, &FreeSans12pt7b, ST77XX_WHITE, COLOR_SCREEN_TITLE_Y);
     }
 
     // Always treat hue as a real HSV hue (never the 0xFFFF white sentinel).
     uint16_t hueColor = colorHSVtoRGB565(hue);
 
     // Format rounded Hue in degrees (0..359)
-    uint16_t degrees = static_cast<uint16_t>((((static_cast<uint32_t>(hue) * COLOR_HUE_DEGREES_MAX) + COLOR_HUE_HALF_STEP) / COLOR_HUE_RANGE) % COLOR_HUE_DEGREES_MAX);
     char degStr[COLOR_DEG_BUFFER_SIZE];
-    snprintf(degStr, sizeof(degStr), "%u", degrees);
+    snprintf(degStr, sizeof(degStr), "%u", hueToDegrees(hue));
 
-    _display.setFont(&FreeSans18pt7b);
-    _display.setTextColor(hueColor);
-    int16_t degX1, degY1;
-    uint16_t degW, degH;
-    _display.getTextBounds(degStr, 0, 0, &degX1, &degY1, &degW, &degH);
-    int16_t degX = LCD_CENTER_X - (degW / 2);
-    _display.setCursor(degX, COLOR_SCREEN_DEG_Y);
-    _display.print(degStr);
+    int16_t degX = 0;
+    uint16_t degW = 0, degH = 0;
+    drawCenteredText(degStr, &FreeSans18pt7b, hueColor, COLOR_SCREEN_DEG_Y, &degX, &degW, &degH);
 
     // Draw a small degree circle to the upper-right of the last digit (FreeSans18pt7b is 7-bit ASCII)
     int16_t circleX = degX + degW + COLOR_DEGREE_CIRCLE_OFFSET_X;
@@ -191,14 +186,7 @@ void TextDisplayV2::printColorSelectionScreen(const char* title, uint16_t hue)
     char hexStr[COLOR_HEX_BUFFER_SIZE];
     snprintf(hexStr, sizeof(hexStr), "#%02X%02X%02X", r8, g8, b8);
 
-    _display.setFont(&FreeSans12pt7b);
-    _display.setTextColor(hueColor);
-    int16_t hexX1, hexY1;
-    uint16_t hexW, hexH;
-    _display.getTextBounds(hexStr, 0, 0, &hexX1, &hexY1, &hexW, &hexH);
-    int16_t hexX = LCD_CENTER_X - (hexW / 2);
-    _display.setCursor(hexX, COLOR_SCREEN_HEX_Y);
-    _display.print(hexStr);
+    drawCenteredText(hexStr, &FreeSans12pt7b, hueColor, COLOR_SCREEN_HEX_Y);
 }
 
 void TextDisplayV2::printHeadToHeadScreen(const char* p1Place, const std::string* p1Name, uint16_t p1Hue, const char* p2Place, const std::string* p2Name, uint16_t p2Hue)
@@ -324,15 +312,29 @@ void TextDisplayV2::drawAlignedPlaceAndName(const char* place, const char* name,
     outH = nameH + placeH + 5; // total block height approximation
 }
 
-void TextDisplayV2::drawSelectionTitle(const char* title) {
+void TextDisplayV2::drawCenteredText(const char* text, const GFXfont* font, uint16_t color, int16_t baselineY, int16_t* outX, uint16_t* outW, uint16_t* outH) {
+    if (font != nullptr) {
+        _display.setFont(font);
+    }
     int16_t x1, y1;
     uint16_t w, h;
-    _display.getTextBounds(title, 0, 0, &x1, &y1, &w, &h);
-    int16_t titleX = LCD_CENTER_X - (w / 2);
-    int16_t titleY = 40; // Fixed top margin
-    _display.setTextColor(ST77XX_WHITE);
-    _display.setCursor(titleX, titleY);
-    _display.print(title);
+    _display.getTextBounds(text, 0, 0, &x1, &y1, &w, &h);
+    int16_t x = LCD_CENTER_X - (w / 2);
+    _display.setTextColor(color);
+    _display.setCursor(x, baselineY);
+    _display.print(text);
+
+    if (outX) *outX = x;
+    if (outW) *outW = w;
+    if (outH) *outH = h;
+}
+
+uint16_t TextDisplayV2::hueToDegrees(uint16_t hue) {
+    return static_cast<uint16_t>((((static_cast<uint32_t>(hue) * COLOR_HUE_DEGREES_MAX) + COLOR_HUE_HALF_STEP) / HUE_MAX_16BIT) % COLOR_HUE_DEGREES_MAX);
+}
+
+void TextDisplayV2::drawSelectionTitle(const char* title) {
+    drawCenteredText(title, nullptr, ST77XX_WHITE, COLOR_SCREEN_TITLE_Y);
 }
 
 void TextDisplayV2::drawSelectionItem(const char* item, uint16_t color, int16_t& itemY, uint16_t& itemH) {
@@ -377,15 +379,15 @@ void TextDisplayV2::drawArrow(int x, int y, bool up, uint16_t color) {
 
 void TextDisplayV2::colorHSVtoRGBFloat(uint16_t hue, float& outR, float& outG, float& outB) {
     // Basic conversion from hue (0-65535) to normalized RGB with max saturation & value.
-    float h = (hue / 65535.0f) * 360.0f;
+    float h = (hue / HSV_HUE_MAX_FLOAT) * HSV_DEGREES_MAX_FLOAT;
     float c = 1.0f;
-    float x = c * (1.0f - fabs(fmod(h / 60.0f, 2.0f) - 1.0f));
+    float x = c * (1.0f - fabs(fmod(h / HSV_SEXTANT_DEGREES, 2.0f) - 1.0f));
 
-    if (h >= 0 && h < 60) { outR = c; outG = x; outB = 0; }
-    else if (h >= 60 && h < 120) { outR = x; outG = c; outB = 0; }
-    else if (h >= 120 && h < 180) { outR = 0; outG = c; outB = x; }
-    else if (h >= 180 && h < 240) { outR = 0; outG = x; outB = c; }
-    else if (h >= 240 && h < 300) { outR = x; outG = 0; outB = c; }
+    if (h < HSV_SEXTANT_DEGREES) { outR = c; outG = x; outB = 0; }
+    else if (h < 2.0f * HSV_SEXTANT_DEGREES) { outR = x; outG = c; outB = 0; }
+    else if (h < 3.0f * HSV_SEXTANT_DEGREES) { outR = 0; outG = c; outB = x; }
+    else if (h < 4.0f * HSV_SEXTANT_DEGREES) { outR = 0; outG = x; outB = c; }
+    else if (h < 5.0f * HSV_SEXTANT_DEGREES) { outR = x; outG = 0; outB = c; }
     else { outR = c; outG = 0; outB = x; }
 }
 
@@ -393,9 +395,9 @@ uint16_t TextDisplayV2::colorHSVtoRGB565(uint16_t hue) {
     float r = 0, g = 0, b = 0;
     colorHSVtoRGBFloat(hue, r, g, b);
 
-    uint8_t R5 = static_cast<uint8_t>(r * 31.0f);
-    uint8_t G6 = static_cast<uint8_t>(g * 63.0f);
-    uint8_t B5 = static_cast<uint8_t>(b * 31.0f);
+    uint8_t R5 = static_cast<uint8_t>(r * RGB565_RB_MAX_FLOAT);
+    uint8_t G6 = static_cast<uint8_t>(g * RGB565_G_MAX_FLOAT);
+    uint8_t B5 = static_cast<uint8_t>(b * RGB565_RB_MAX_FLOAT);
 
     return (R5 << 11) | (G6 << 5) | B5;
 }
@@ -404,7 +406,7 @@ void TextDisplayV2::colorHSVtoRGB888(uint16_t hue, uint8_t& outR, uint8_t& outG,
     float r = 0, g = 0, b = 0;
     colorHSVtoRGBFloat(hue, r, g, b);
 
-    outR = static_cast<uint8_t>(roundf(r * 255.0f));
-    outG = static_cast<uint8_t>(roundf(g * 255.0f));
-    outB = static_cast<uint8_t>(roundf(b * 255.0f));
+    outR = static_cast<uint8_t>(roundf(r * RGB888_CHANNEL_MAX_FLOAT));
+    outG = static_cast<uint8_t>(roundf(g * RGB888_CHANNEL_MAX_FLOAT));
+    outB = static_cast<uint8_t>(roundf(b * RGB888_CHANNEL_MAX_FLOAT));
 }

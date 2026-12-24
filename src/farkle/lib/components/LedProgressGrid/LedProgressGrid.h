@@ -101,13 +101,24 @@ private:
 
   State _lastState;
 
+  struct WheelBrightness {
+    uint8_t dim;
+    uint8_t full;
+  };
+
   void illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness = 255);
   int getRemainderBrightness(float remainder, int fullBrightness);
   uint8_t getScaledBrightness(uint8_t baseBrightness) const;
+  WheelBrightness getColorWheelBrightness() const;
+  void updateBlinkState();
 
   bool shouldRefresh(const State& newState);
   void renderPlayerRows(PlayerRows rows, uint16_t hue, float ratio, uint8_t brightness);
-  void setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor, uint8_t dimBrightness, uint8_t fullBrightness);
+  static uint16_t coarseHueAt(int idx);
+  static uint16_t fineHueAt(uint16_t centerHue, int idx);
+  void setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor, WheelBrightness brightness);
+  void drawCoarsePerimeter(int cursorIndex, WheelBrightness brightness);
+  void drawFineArch(uint16_t centerHue, int cursorIndex, WheelBrightness brightness);
   void fillColorWheelSwatch(uint16_t hue, uint8_t brightness);
 };
 

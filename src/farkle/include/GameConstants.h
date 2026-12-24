@@ -2,6 +2,7 @@
 #define GameConstants_h
 
 #define MAX_PLAYERS 8
+#define HUE_MAX_16BIT 65536
 
 // Starting Color Picker (2-stage hue wheel) geometry & step constants
 #define COLOR_WHEEL_COARSE_STEPS 32

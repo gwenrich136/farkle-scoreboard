@@ -45,6 +45,9 @@ private:
     Stage _stage;
     int _coarseIndex;
     int _fineIndex;
+
+    GamePhase* updateCoarse(Game& game, GameState& state, GameInput input);
+    GamePhase* updateFine(Game& game, GameState& state, GameInput input);
 };
 
 #endif
