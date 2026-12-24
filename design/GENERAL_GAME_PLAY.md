@@ -75,7 +75,7 @@ The game begins by guiding players through setup and configuration.
 
 ### 2.3 Catastrophic Farkle (Third Consecutive Farkle)
 -   **Trigger:** When a player gets their third consecutive farkle in a turn (and has points to lose).
--   **Penalty:** A player who gets a third consecutive farkle loses 1,000 points, or their entire score if it's less than 1,000.
+-   **Penalty:** A player who gets a third consecutive farkle loses 1,000 points, or their entire score if it's less than 1,000. The score never goes below 0 (decision `fc5f55ef301b`).
 -   **Dramatic Animation Sequence:**
     1.  **"The Pain Sets In" (approx 5 seconds):**
         *   The `TextDisplay` shows a penalty quip.
@@ -97,14 +97,15 @@ The game begins by guiding players through setup and configuration.
 ## 3. End-Game Experience
 
 ### 3.1 The "Last Round" Trigger
--   **Trigger Condition:** The first time any player's banked score exceeds **the Target Score**.
+-   **Trigger Condition:** The first time any player's banked score reaches **the Target Score** (exactly on the target counts).
 -   **Visual & Audio Cue:**
     -   The `ScoreDisplay` segment showing the Competition Score (leading score) begins to blink continuously.
     -   A "bell sound" plays (future implementation) to signify the final round.
--   **Game Rule:** The game does not end immediately; every other player (including the one who just crossed 10,000) gets one final turn to surpass the highest score.
+-   **Game Rule:** The game does not end immediately; every *other* player gets one final turn to surpass the highest score. The player who reached the target first does **not** get another turn, even if someone passes them on the last turn (decision `be2851d53574`).
+-   **Power Loss:** A game resumed during the last round is still in the last round.
 
 ### 3.2 Game End & Winner Celebration
--   **Game End:** The game concludes after all players have had their final turn. The player with the highest score is declared the winner.
+-   **Game End:** The game concludes after all players have had their final turn. The player with the highest score is declared the winner. If scores tie at the top, the one who got there first wins alone (decision `966f67611c6b`).
 -   **Celebration Sequence:**
     -   The `TextDisplay` prominently displays "{player_name} WINS!".
     -   The entire `LedProgressGrid` performs a dynamic visual celebration (e.g., flashing in the winner's color, or a "fireworks" animation).

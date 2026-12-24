@@ -1,0 +1,13 @@
+[
+{"given": [600], "answer": 0},
+{"given": [2], "answer": 0},
+{"given": [99999], "answer": 98999},
+{"given": [1], "answer": 0},
+{"given": [99998], "answer": 98998},
+{"given": [0], "answer": 0},
+{"given": [3], "answer": 0},
+{"given": [4], "answer": 0},
+{"given": [1000], "answer": 0},
+{"given": [1001], "answer": 1},
+{"given": [999], "answer": 0}
+]

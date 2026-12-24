@@ -180,6 +180,15 @@ We will structure our tests into three tiers based on scope and complexity. This
     *   **`test_Undo_RestoresFarkleCount`**: Verifies that the previous player's `farkle_count` (not just their score) is correctly restored from the undo record, covering the case where a player had accumulated consecutive farkles.
     *   **`test_Undo_CompetitorDisplayUpdatedForLeader`**: Verifies that when an undo lands on the leading player, `_recomputeLeaderboard` is called and `currentCompetitorRank` is set to 1 (showing 2nd place) rather than 0, preventing the leader from seeing their own score as the competitor.
 
+*   **`test_house_rules.cpp`** (Owner Decisions)
+    *   Holds the real phases to the decisions recorded in `decisions/`. The rules live in `decisions/rules/*.sur`, each with a plain Python version used only to generate `*.cases.json`. If one of these tests fails, fix the code or ask the owner; never edit the saved cases to make it pass.
+    *   **`test_HouseRules_ThirdFarkleBelowPenaltyGoesToZero`**: Verifies that a third farkle on 600 points leaves 0, not -400.
+    *   **`test_HouseRules_ThirdFarkleAroundPenalty`**: Verifies the penalty at 0, 999, 1,000 and 1,001 points.
+    *   **`test_HouseRules_ThirdFarkleSavedCases`**: Replays every case in `third_farkle.cases.json`.
+    *   **`test_HouseRules_PassedOnLastTurnGetsNoReply`**: Verifies, through the buttons, that the first player to reach the target gets no further turn when passed on the last turn.
+    *   **`test_HouseRules_TieGoesToFirstThere`**: Verifies that a tie at the top after the last round goes to the player who got there first.
+    *   **`test_HouseRules_LastRoundSavedCases`**: Replays every case in `last_round.cases.json` (ties, late overtakes, one to eight players).
+
 *   **`test_tie_breaking.cpp`**
     *   **`test_TieBreaking_Case1`**: Verifies that if multiple players reach the same score (exactly at target), the first one who reached it in the rotation wins. Also verifies the in-game ranked list logic during tiebreakers.
     *   **`test_TieBreaking_Case2`**: Verifies that if multiple players reach the same score (above target), the first one who reached it in the rotation wins. Also verifies the in-game ranked list logic during tiebreakers.
@@ -282,6 +291,9 @@ pio test -e component_tests
 *   **`test_play_system_sound_maps_directly`**: Verifies that playing a system sound (index 100+) maps directly to the corresponding file on the SD card.
 *   **`test_stop_stops_active_sustaining_effect`**: Verifies that stop logic appropriately halts the currently playing sustaining track.
 *   **`test_stop_ignores_one_shots`**: Verifies that stop logic does not interfere with one-shot sound effects (like score clicks).
+
+### 6.11 Example Test Cases: `MemoryCard`
+*   **`test_MemoryCard_ReplayGameJournal_RestoresLastRound`**: Verifies that a game resumed after a power cut in the last round is still in the last round, so the first player to reach the target gets no extra turn (decision `be2851d53574`), and that an ordinary round is not resumed as the last one.
 
 
 ## 7. 3-Bit Bus Input & Parallel Architecture (v2.1)

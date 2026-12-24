@@ -1,0 +1,18 @@
+{
+ "about": [
+  "src/farkle/lib/components/MemoryCard/MemoryCard.cpp"
+ ],
+ "after": [
+  "fc5f55ef301b7258e52589b35c5be9f4db59e8a89ef2b10fbf23e7ed18080eec"
+ ],
+ "breaks": "be2851d53574c84cbd9c602b5e51933f5cf4986fce3524d2317cb4e7515cab18",
+ "by": {
+  "name": "Claude",
+  "type": "agent"
+ },
+ "case": "Ana reaches 10,400, the power goes out, the game is resumed. Bo and Cy fall short. Ana is asked to play again instead of winning.",
+ "kind": "finding",
+ "on": "2026-12-17",
+ "v": 1,
+ "what": "After a power cut in the last round, the resumed game forgets that it is the last round, so the player who reached the target first gets another turn, and so does everyone after."
+}

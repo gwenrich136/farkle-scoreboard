@@ -159,6 +159,37 @@ void test_MemoryCard_ReplayGameJournal() {
     TEST_ASSERT_EQUAL_INT(1, state.currentPlayerIndex);
 }
 
+// Edge case: the power goes out during the last round. Unless the resumed game still knows it is the
+// last round, the player who reached the target first gets another turn, which decision be2851d53574
+// rules out. Also covers the opposite: a resumed ordinary round must not become the last one.
+void test_MemoryCard_ReplayGameJournal_RestoresLastRound() {
+    const int BELOW_TARGET = 500;
+    const int AT_TARGET = 10000;
+    const int ALICE = 0;
+    const int BOB = 1;
+    const int NO_FARKLES = 0;
+    SD.mkdir("/sys");
+    File fid = SD.open("/sys/curr_id.txt", FILE_WRITE);
+    fid.println("00000042");
+    fid.close();
+    TEST_ASSERT_TRUE(card.hasActiveGame());
+    SD.mkdir("/partial");
+    SD.mkdir("/partial/00000042");
+
+    GameState state;
+    state.players.push_back(Player("Alice", 0));
+    state.players.push_back(Player("Bob", 0));
+
+    card.appendTurnRecord(TurnRecord::pack(BELOW_TARGET, ALICE, NO_FARKLES, false, false));
+    TEST_ASSERT_TRUE(card.replayGameJournal(state));
+    TEST_ASSERT_FALSE(state.finalRoundTriggered);
+
+    card.appendTurnRecord(TurnRecord::pack(AT_TARGET, BOB, NO_FARKLES, true, false));
+    TEST_ASSERT_TRUE(card.replayGameJournal(state));
+    TEST_ASSERT_TRUE(state.finalRoundTriggered);
+    TEST_ASSERT_EQUAL_INT(ALICE, state.currentPlayerIndex);
+}
+
 void test_MemoryCard_ClearActiveGame() {
     SD.mkdir("/sys");
     File fid = SD.open("/sys/curr_id.txt", FILE_WRITE);
@@ -277,6 +308,7 @@ int main(int argc, char **argv) {
     RUN_TEST(test_MemoryCard_HasActiveGame);
     RUN_TEST(test_MemoryCard_LoadGameMetadata);
     RUN_TEST(test_MemoryCard_ReplayGameJournal);
+    RUN_TEST(test_MemoryCard_ReplayGameJournal_RestoresLastRound);
     RUN_TEST(test_MemoryCard_ClearActiveGame);
     RUN_TEST(test_MemoryCard_WriteMetadata_SetsCompletedFalse);
     RUN_TEST(test_MemoryCard_FinalizeGame_UnifiedFormat);

@@ -1,0 +1,29 @@
+{
+ "about": [
+  "src/farkle/src/phases/WaitingPhase.cpp",
+  "src/farkle/src/phases/EndOfTurnPhase.cpp",
+  "src/farkle/lib/components/MemoryCard/MemoryCard.cpp"
+ ],
+ "after": [
+  "966f67611c6b097985360055b3dbe24e1dac7a410975b55465526ba64a76dda7"
+ ],
+ "by": {
+  "name": "Bennett",
+  "said": "Game over, Bo wins",
+  "type": "person"
+ },
+ "case": "Target 10,000. Ana 10,000 (reached it first), Cy 9,000, Bo 10,400 on the last turn: game over, Bo wins.",
+ "choice": "no: everyone else gets one last turn, then the game is over and the highest score wins",
+ "gave_up": [
+  {
+   "option": "Ana gets one more turn",
+   "price": "the game runs a turn longer"
+  }
+ ],
+ "guess": "no, the game is over and Bo wins",
+ "guess_right": true,
+ "kind": "choice",
+ "on": "2026-12-17",
+ "question": "Ana reaches the target first and Bo passes her on the last turn. Does Ana get another turn?",
+ "v": 1
+}
