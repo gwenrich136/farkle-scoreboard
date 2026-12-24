@@ -149,9 +149,10 @@ There are three distinct playback patterns used across the game:
 
 | Game Event | Phase | Trigger Point | Sound Effect | Playback Pattern |
 |:-----------|:------|:-------------|:-------------|:-----------------|
-| Board powers on | `SoundPlayer::begin()` | After successful DFPlayer initialization | `SFX_STARTUP` | One-shot |
+| Board powers on | `SoundPlayer::begin()` | After DFPlayer initialization (using volume loaded from `/sys/settings.jsn`) | `SFX_STARTUP` | One-shot |
 | New game started | `StartupPhase` | On transition to `TargetScoreSelectionPhase` (new game path) | `SFX_NEW_GAME` | One-shot |
 | Game resumed | `StartupPhase` | On transition to `WaitingPhase` (resume game path) | `SFX_RESUME_GAME` | One-shot |
+| Volume preview adjusted | `VolumeSettingsPhase` | On each encoder step change | `SFX_BANKING` | Sustain until `SELECT`/`CLEAR` exits `VolumeSettingsPhase`, then `stop()` |
 
 ### 3.2 In-Game Phases
 
@@ -180,7 +181,8 @@ The `SoundPlayer` component provides a fire-and-forget interface for triggering 
 
 ### API Design
 -   **`SoundPlayer()`**: Constructor. No pin arguments — the component uses `Serial1` (D0/D1) exclusively.
--   **`void begin()`**: Initializes the UART connection (`Serial1.begin(9600)`) and the DFPlayer library. Sets volume to a hardcoded level (e.g., 20 out of 30).
+-   **`void begin(uint8_t initialVolume = DEFAULT_SOUND_VOLUME)`**: Initializes the UART connection (`Serial1.begin(9600)`) and the DFPlayer library with `isACK = false`. Sets initial volume from `/sys/settings.jsn` (default `19` out of `30`, corresponding to setting level `7`/`11`) and plays `SFX_STARTUP`.
+-   **`void setVolume(uint8_t volume)`**: Clamps `volume` to `0–30` and sends `_dfPlayer.volume(volume)`. Used on boot and for live volume adjustment in `VolumeSettingsPhase`.
 -   **`void play(SoundEffect sfx)`**: Starts playback of the MP3 file corresponding to the given `SoundEffect` enum value. Internally calls `dfPlayer.playMp3Folder(sfx)` — the enum value directly equals the file number (e.g., `SFX_BANKING = 4` → `0004.mp3`). `SFX_NONE = 0` is guarded by an early return.
 -   **`void playRandomVictory()`**: Randomly selects one of the victory fanfare variants and plays it. Uses `random(SFX_VICTORY_COUNT)` to pick an index, then calls `play()` with the corresponding enum value.
 -   **`void stop()`**: Immediately stops any currently playing sound. Internally calls `dfPlayer.stop()`.
@@ -188,7 +190,7 @@ The `SoundPlayer` component provides a fire-and-forget interface for triggering 
 ### Key Logic & Behavior
 -   **Fire-and-Forget (ACK Disabled):** `begin()` initializes `DFRobotDFPlayerMini` with `isACK = false` (`_dfPlayer.begin(Serial1, DFPLAYER_USE_ACK)`). Because `SoundPlayer` never reads status back from the module, disabling ACK mode prevents a deadlock in `DFRobotDFPlayerMini::sendStack()` where any missed `0x41` ACK (e.g., dropped during NeoPixel `noInterrupts()`, clone chip omission, or an unplugged module) while `_isAvailable` is latched `true` causes an infinite wait loop. Each `play()`/`stop()` sends its 10-byte UART frame followed by a bounded 10ms pacing delay.
 -   **No Mute Awareness:** The software has no knowledge of the hardware mute switch state. Commands are sent regardless; silence is achieved purely by the DPDT switch disconnecting the speaker.
--   **Volume:** Hardcoded via `dfPlayer.volume(20)` during `begin()`. The DFPlayer supports volume levels 0–30.
+-   **Configurable Volume:** Volume is persisted as `1–11` in `/sys/settings.jsn` (default `7` → `19/30`), mapped linearly to DFPlayer's `0–30` range via `(level * 30 + 5) / 11`, and applied via `setVolume()`.
 -   **Library Dependency:** Uses the `DFRobotDFPlayerMini` library (installed via PlatformIO `lib_deps`).
 -   **Startup Delay:** The DFPlayer module requires approximately 200ms after power-on before it can accept commands. The `begin()` method should account for this with a brief delay or retry logic.
 -   **File Numbering Convention:** The `SoundEffect` enum value directly equals the DFPlayer file number. `SFX_NONE = 0` is the sentinel (file `0000` does not exist). Game sounds occupy files `0001`–`0099`. System sounds occupy files `0100`–`0199`. No offset arithmetic is needed in `play()`.

@@ -10,25 +10,102 @@ Pre-game phases handle the initialization of the game before the first turn begi
 The goal of this category is to populate the `GameState` with the necessary information to start a match.
 
 ## 3. Phase Relationships
-The system follows this sequence:
-`StartupPhase` -> `TargetScoreSelectionPhase` -> `PlayerSelectionPhase` -> `WaitingPhase` (In-Game)
+The pre-game state machine branches from `StartupPhase` into either the explicit settings phases (`SettingsMenuPhase` and its three dedicated setting-editor phases), game recovery (`WaitingPhase`), or a new game setup sequence:
+
+```mermaid
+stateDiagram-v2
+    [*] --> StartupPhase
+    StartupPhase --> WaitingPhase : "Resume Game" (SELECT, if active game)
+    StartupPhase --> TargetScoreSelectionPhase : "New Game" (SELECT)
+    StartupPhase --> SettingsMenuPhase : "Settings" (SELECT)
+    SettingsMenuPhase --> StartupPhase : "Back" (SELECT) or CLEAR
+    SettingsMenuPhase --> VolumeSettingsPhase : "Volume" (SELECT)
+    SettingsMenuPhase --> BrightnessSettingsPhase : "Brightness" (SELECT)
+    SettingsMenuPhase --> AnimSpeedSettingsPhase : "Anim Speed" (SELECT)
+    VolumeSettingsPhase --> SettingsMenuPhase : SELECT (save + stop SFX) / CLEAR (revert + stop SFX)
+    BrightnessSettingsPhase --> SettingsMenuPhase : SELECT (save) / CLEAR (revert)
+    AnimSpeedSettingsPhase --> SettingsMenuPhase : SELECT (save) / CLEAR (discard)
+    TargetScoreSelectionPhase --> PlayerSelectionPhase : SELECT
+    PlayerSelectionPhase --> WaitingPhase : FARKLE (with >= 1 player)
+```
 
 ## 4. Technical Details
 
 ### StartupPhase
-*   **Why:** Serves as the absolute first entry point for the game upon boot. Determines whether there is a game to recover, and if so, allows the user to resume it or start a new game.
+*   **Why:** Serves as the absolute first entry point for the game upon boot. Determines whether there is a game to recover, and lets the user resume it, start a new game, or open global device settings.
 *   **Inherits From:** `PreGamePhase`
 *   **Defined in:** `src/farkle/include/phases/StartupPhase.h` & `src/farkle/src/phases/StartupPhase.cpp`
 *   **Implementation Details:**
-    1.  **Selection Logic**: Checks `MemoryCard::hasActiveGame()`. If true, provides "Resume Game" (default) and "New Game" options. Otherwise, provides only "New Game".
+    1.  **Selection Logic**: Checks `MemoryCard::hasActiveGame()`. If true, provides `"Resume Game"` (default), `"New Game"`, and `"Settings"`. Otherwise, provides `"New Game"` (default) and `"Settings"`.
     2.  **Navigation**:
-        *   **Encoder Rotation**: Toggles between options (if active game exists).
+        *   **Encoder Rotation**: Cycles (wraps) through available options.
     3.  **Confirmation (SELECT)**:
-        *   If "Resume Game" is selected, calls `loadGameMetadata` and `replayGameJournal`. On success, calls `game.resumeGameDisplays()` to synchronize the hardware progress grid and score displays with the restored state, then transitions directly to `WaitingPhase`. On failure, clears active game state and falls back to `TargetScoreSelectionPhase`.
-        *   If "New Game" is selected (or if no active game was present), clears any lingering active game state and transitions to `TargetScoreSelectionPhase`.
+        *   If `"Resume Game"` is selected, calls `loadGameMetadata` and `replayGameJournal`. On success, calls `game.resumeGameDisplays()` to synchronize the hardware progress grid and score displays with the restored state, then transitions directly to `WaitingPhase`. On failure, clears active game state and falls back to `StartupPhase`.
+        *   If `"New Game"` is selected, plays `SFX_NEW_GAME` and transitions to `TargetScoreSelectionPhase`.
+        *   If `"Settings"` is selected, transitions to `SettingsMenuPhase`.
     4.  **Display Behavior (Hooks)**:
-        *   **`updateTextDisplay()`**: Calls `textDisplay.printSelectionScreen("Farkle!", currentSelection)` where `currentSelection` is "Resume Game" or "New Game".
-        *   **`updateProgressGrid()`**: The grid is already cleared via `Game::resetGame()`.
+        *   **`updateTextDisplay()`**: Calls `textDisplay.printSelectionScreen("Farkle!", currentSelection)` where `currentSelection` is `"Resume Game"`, `"New Game"`, or `"Settings"`.
+        *   **`updateProgressGrid()`**: Clears the grid (`grid.clear()`).
+
+### SettingsMenuPhase
+*   **Why:** Top-level pre-game settings hub. Keeping settings exclusively in pre-game keeps in-game controls simple; if users want to adjust settings mid-game, they can reboot, change settings, and use `"Resume Game"`.
+*   **Inherits From:** `PreGamePhase`
+*   **Defined in:** `src/farkle/include/phases/SettingsMenuPhase.h` & `src/farkle/src/phases/SettingsMenuPhase.cpp`
+*   **Implementation Details:**
+    1.  **Options (wrapping):** `"Volume"`, `"Brightness"`, `"Anim Speed"`, `"Back"`.
+    2.  **Cursor Persistence:** Keeps `_selectionIndex` preserved when returning from a sub-setting editor (so returning from `BrightnessSettingsPhase` stays on `"Brightness"`), and resets `_selectionIndex = 0` when exiting back to `StartupPhase`.
+    3.  **Navigation & Transitions:**
+        *   **Encoder Rotation:** Wraps through the 4 options.
+        *   **`SELECT`:** Transitions to `VolumeSettingsPhase`, `BrightnessSettingsPhase`, `AnimSpeedSettingsPhase`, or returns to `StartupPhase` (if `"Back"`).
+        *   **`CLEAR`:** Alternative shortcut to reset `_selectionIndex = 0` and exit directly back to `StartupPhase`.
+    4.  **Display Behavior (Hooks):**
+        *   **`updateTextDisplay()`:** Calls `textDisplay.printSelectionScreen("Settings", currentOption)`.
+        *   **`updateProgressGrid()`:** Calls `grid.clear()` (automatically cleaning up the brightness preview upon returning from `BrightnessSettingsPhase`).
+
+### VolumeSettingsPhase
+*   **Why:** Dedicated pre-game editor for persistent audio volume (`/sys/settings.jsn`), encapsulating the `1–11` range and live `SFX_BANKING` preview lifecycle cleanly in isolation.
+*   **Inherits From:** `PreGamePhase`
+*   **Defined in:** `src/farkle/include/phases/VolumeSettingsPhase.h` & `src/farkle/src/phases/VolumeSettingsPhase.cpp`
+*   **Implementation Details:**
+    1.  **`onEnter()`:** Initializes `_pendingVolume = state.settings.volume`.
+    2.  **Range & Navigation:** `1` to `11` (Spinal Tap Easter egg), **clamped** (does not wrap). Default: `7` (maps linearly to DFPlayer hardware volume `3..30` via `(level * 30 + 5) / 11`; `7 -> 19`, `11 -> 30`).
+    3.  **Live Preview:** Whenever the encoder changes `_pendingVolume`, immediately calls `soundPlayer.setVolume(pendingDfVolume)` and triggers `soundPlayer.play(SFX_BANKING)` so the user hears the new volume live.
+    4.  **`SELECT` (Save):** Commits `_pendingVolume` to `state.settings.volume`, calls `memoryCard.saveSettings(state.settings)`, calls `soundPlayer.stop()` to halt the preview chime, and returns `game.getPhase<SettingsMenuPhase>()`.
+    5.  **`CLEAR` (Cancel):** Discards `_pendingVolume`, restores saved volume via `game.applySettings(state.settings)`, calls `soundPlayer.stop()`, and returns `game.getPhase<SettingsMenuPhase>()` without writing to SD.
+    6.  **Display Behavior (Hooks):**
+        *   **`updateTextDisplay()`:** Calls `textDisplay.printSelectionScreen("Volume", valueString)` (`"1"`..`"11"`).
+        *   **`updateProgressGrid()`:** Calls `grid.clear()`.
+
+### BrightnessSettingsPhase
+*   **Why:** Dedicated pre-game editor for persistent LED & 7-segment brightness (`/sys/settings.jsn`), using `PreGamePhase` hooks directly for a clean, self-contained live hardware preview.
+*   **Inherits From:** `PreGamePhase`
+*   **Defined in:** `src/farkle/include/phases/BrightnessSettingsPhase.h` & `src/farkle/src/phases/BrightnessSettingsPhase.cpp`
+*   **Implementation Details:**
+    1.  **`onEnter()`:** Initializes `_pendingBrightness = state.settings.brightness` and applies its brightness scale via `game.applyBrightnessScale(...)`.
+    2.  **Range & Navigation:** `1` to `11`, **clamped** (does not wrap). Default: `11` (`1.0x` current full brightness: `128/255` on NeoPixels and `8/15` normal / `2<->12` blink on MAX7219 7-segment displays; `TextDisplayV2` LCD backlight is unaffected). Scales linearly via `level / 11.0f`.
+    3.  **Live Preview:**
+        *   Whenever `_pendingBrightness` changes, calls `game.applyBrightnessScale(pendingScale)`.
+        *   `PreGamePhase::display()` automatically keeps `COMPETITION_SCORE` displaying `state.targetScore` (e.g., `10000`) at the live preview intensity while keeping `AT_RISK_SCORE`, `CURRENT_PLAYER_SCORE`, and `FarkleWarningLights` OFF.
+        *   **`updateProgressGrid()`:** Calls `grid.displayBrightnessPreview()`, filling all 8 rows × 10 columns with 8 distinct saturated colors (one per row) at the live preview brightness. *(Saturated hues are used instead of all-white to preview real gameplay appearance while staying safely below the PCB's `~2.71 A` `TPS2595` eFuse limit.)*
+    4.  **`SELECT` (Save):** Commits `_pendingBrightness` to `state.settings.brightness`, calls `game.applySettings(state.settings)`, calls `memoryCard.saveSettings(state.settings)`, and returns `game.getPhase<SettingsMenuPhase>()` (whose `updateProgressGrid()` automatically clears the grid).
+    5.  **`CLEAR` (Cancel):** Discards `_pendingBrightness`, restores the saved brightness via `game.applySettings(state.settings)`, and returns `game.getPhase<SettingsMenuPhase>()` without saving.
+    6.  **Display Behavior (Hooks):**
+        *   **`updateTextDisplay()`:** Calls `textDisplay.printSelectionScreen("Brightness", valueString)` (`"1"`..`"11"`).
+        *   **`updateProgressGrid()`:** Calls `grid.displayBrightnessPreview()`.
+
+### AnimSpeedSettingsPhase
+*   **Why:** Dedicated pre-game editor for persistent score-animation drain speed (`/sys/settings.jsn`).
+*   **Inherits From:** `PreGamePhase`
+*   **Defined in:** `src/farkle/include/phases/AnimSpeedSettingsPhase.h` & `src/farkle/src/phases/AnimSpeedSettingsPhase.cpp`
+*   **Implementation Details:**
+    1.  **`onEnter()`:** Initializes `_pendingAnimSpeed = state.settings.animSpeed`.
+    2.  **Options (clamped, no wrap):** `"Slow"` (`0.5x`), `"Normal"` (`1.0x`, default), `"Fast"` (`1.5x`).
+    3.  **Live Preview:** None (grid remains cleared).
+    4.  **`SELECT` (Save):** Commits `_pendingAnimSpeed` to `state.settings.animSpeed`, calls `memoryCard.saveSettings(state.settings)`, and returns `game.getPhase<SettingsMenuPhase>()`.
+    5.  **`CLEAR` (Cancel):** Discards `_pendingAnimSpeed` and returns `game.getPhase<SettingsMenuPhase>()` without saving.
+    6.  **Display Behavior (Hooks):**
+        *   **`updateTextDisplay()`:** Calls `textDisplay.printSelectionScreen("Anim Speed", speedLabel)`.
+        *   **`updateProgressGrid()`:** Calls `grid.clear()`.
 
 ### PreGamePhase
 *   **Why:** Intermediate class for all pre-game states. It provides shared display behavior and ensures the scoreboard's secondary displays are used consistently during setup.

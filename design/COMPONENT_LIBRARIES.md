@@ -48,6 +48,7 @@ The `FarkleWarningLights` component provides a system-wide visual map of every p
     -   `blinkingPlayerIndex`: The index of the player who should receive the blinking "turn indicator" treatment. Pass `-1` if no player should blink (e.g., during banking or farkling animations).
     -   `isBlinking`: A flag (synced with the 500ms global timer) that toggles the blinking player's LED.
 -   **`void alternate(int currentPlayerIndex)`**: Triggers the alternating Yellow/Red "Pain" animation for the specified player (used during `PenaltyFarklingPhase`).
+-   **`void setBrightnessScale(float scale)`**: Sets a brightness multiplier (`0.0f < scale <= 1.0f`, default `1.0f`) applied to active/idle brightness (`128`) and penalty pain brightness (`255`), clamping non-zero outputs to at least `1` and invalidating the state cache so the next update refreshes hardware.
 
 ### Key Logic & Behavior
 -   **Visual Hierarchy**:
@@ -93,6 +94,8 @@ The `LedProgressGrid` component manages an 8x10 (80-LED) NeoPixel grid (8 player
         -   Their `atRiskScore` is shown as a blinking extension to their progress bar, using half brightness and a 500ms on/off cycle.
 
 -   **`void clear()`**: Turns off all pixels on the grid.
+-   **`void setBrightnessScale(float scale)`**: Sets a brightness multiplier (`0.0f < scale <= 1.0f`, default `1.0f`) applied to all row brightness calculations (`DEFAULT_BRIGHTNESS` and blinking at-risk brightness), invalidating `_lastState.isDirty` so the next render refreshes hardware.
+-   **`void displayBrightnessPreview()`**: Renders a live brightness preview for `BrightnessSettingsPhase` by illuminating all 8 rows × 10 columns with 8 distinct saturated colors (spaced evenly across the 16-bit HSV hue wheel) at `DEFAULT_BRIGHTNESS * _brightnessScale`. Using saturated colors rather than all-white previews realistic gameplay brightness while keeping peak current safely below the PCB's `~2.71 A` `TPS2595` eFuse limit.
 -   **`int getMaxScore() const`**: Returns the current internal `maxScore` used for scaling. Primarily used for testing.
 -   **`static int get_pixel_index(int row, int col)`**: Maps a logical `(row, col)` coordinate (`row` in `0..7`, `col` in `0..9`) to its physical serpentine NeoPixel index (`0..79`). Exposed publicly for unit test verification.
 
@@ -127,6 +130,7 @@ The `ScoreDisplay` component controls three 5-digit 7-segment displays (driven b
     -   The number will be right-aligned on the 5-digit display.
     -   If `blink` is `true`, the display's intensity will alternate between LOW (2) and HIGH (12) periodically.
 -   **`void clear(DisplayType type)`**: Clears all digits on the display mapped to the given `DisplayType`.
+-   **`void setBrightnessScale(float scale)`**: Sets a brightness multiplier (`0.0f < scale <= 1.0f`, default `1.0f`) applied to `SCORE_DEFAULT_INTENSITY` (`8`), `SCORE_BLINK_LOW` (`2`), and `SCORE_BLINK_HIGH` (`12`), rounded and clamped to MAX7219's valid `0–15` range. Invalidates cached `lastIntensity` so subsequent `print_number()` calls immediately push the updated intensity.
 
 ### Key Logic & Behavior
 -   **Shared SPI Bus**: To support the high-speed requirements of the IPS LCD, the `ScoreDisplay` is migrated to the hardware SPI bus (D11/D13). It shares these pins with the `TextDisplayV2` but is controlled by its dedicated **CS (D10)** line.
@@ -251,6 +255,10 @@ The `MemoryCard` strictly owns the "cursor" (`currentIndex`) during the `PlayerS
 - **`std::vector<uint32_t> getPartialGameIds()`**: Returns a list of IDs currently in the `/partial/` directory.
 - **`bool getSnapshot(uint32_t gameId, GameState& outState)`**: A "Quick Read" that populates a `GameState` object with the target score, players, their current scores, and the `currentPlayerIndex` by reading `meta.jsn` and the end of `journal.bin`.
 
+#### Global Settings Persistence
+- **`bool loadSettings(Settings& outSettings)`**: Reads `/sys/settings.jsn` using `ArduinoJson` and populates `outSettings` with clamped values (`volume`: `1–11`, `brightness`: `1–11`, `animSpeed`: `0–2`). If the file is missing, corrupt, or SD is unavailable, silently populates defaults (`volume=7, brightness=11, animSpeed=NORMAL`) and auto-creates `/sys/settings.jsn` when SD is writable.
+- **`bool saveSettings(const Settings& settings)`**: Writes `volume`, `brightness`, and `animSpeed` to `/sys/settings.jsn` (truncating/overwriting any prior file). Returns `true` on success.
+
 ### Key Logic & Behavior
 - **32-Bit Journaling**: Uses a fixed-width binary format for turn logs. This is more compact than CSV and allows for deterministic "Undo" and "Recovery" by jumping to specific offsets in the file.
 - **Fixed Memory Allocation & String Ownership**: To ensure the UI remains responsive during scrolling, global player names and metadata are loaded into a fixed-size RAM buffer at boot. The `MemoryCard` strictly owns these strings during the pre-game phases. Once selection is complete, the `Game` must copy the selected names into its own storage, as the `MemoryCard`'s RAM buffer will be wiped when the main game starts to conserve memory.
@@ -270,8 +278,9 @@ The `SoundPlayer` component provides a fire-and-forget interface for triggering 
 
 ### API Design
 -   **`SoundPlayer()`**: Constructor. No pin arguments — the component uses `Serial1` (D0/D1) exclusively.
--   **`void begin()`**: Initializes the UART connection (`Serial1.begin(9600)`) and the DFPlayer library. Sets volume to a hardcoded level (e.g., 20 out of 30).
--   **`void play(SoundEffect sfx)`**: Starts playback of the MP3 file corresponding to the given `SoundEffect` enum value. Internally calls `dfPlayer.playFromMP3Folder(sfx + 1)` (enum is 0-indexed; file numbers are 1-indexed).
+-   **`void begin(uint8_t initialVolume = DEFAULT_SOUND_VOLUME)`**: Initializes the UART connection (`Serial1.begin(9600)`) and the DFPlayer library with ACK mode disabled (`DFPLAYER_USE_ACK = false`). Applies `initialVolume` (clamped `0–30`, loaded from `/sys/settings.jsn` on boot; default `19` matching setting level `7`), then plays `SFX_STARTUP`.
+-   **`void setVolume(uint8_t volume)`**: Clamps `volume` to `0–30` and sends `_dfPlayer.volume(volume)` to update output gain dynamically (used on boot and during `VolumeSettingsPhase` live preview).
+-   **`void play(SoundEffect sfx)`**: Starts playback of the MP3 file corresponding to the given `SoundEffect` enum value. Internally calls `_dfPlayer.playMp3Folder(sfx)` (enum value directly equals the SD file number).
 -   **`void playRandomVictory()`**: Randomly selects one of the victory fanfare variants and plays it. Uses `random(SFX_VICTORY_COUNT)` to pick an index, then calls `play()` with the corresponding enum value.
 -   **`void stop()`**: Immediately stops any currently playing sound. Internally calls `dfPlayer.stop()`.
 

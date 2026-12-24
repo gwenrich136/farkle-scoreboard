@@ -91,12 +91,19 @@ The following files will be created or modified to implement the Game State Mach
         *   `struct Displays`: Will contain references (`&`) to all display components: `ScoreDisplay& scoreDisplay;`, `LedProgressGrid& grid;`, `FarkleWarningLights& farkleLights;`, `TextDisplayV2& textDisplay;`.
 
 #### New Files - Data Structures
+*   **`src/farkle/include/Settings.h`**
+    *   **Why:** Defines global persistent device preferences (`volume`, `brightness`, `animSpeed`) and their conversion helpers separately from per-game state.
+    *   **Implementation Details:**
+        *   `enum class AnimationSpeed : uint8_t { SLOW = 0, NORMAL = 1, FAST = 2 };`
+        *   `struct Settings`: Holds `uint8_t volume = 7;` (`1`–`11`), `uint8_t brightness = 11;` (`1`–`11`), `AnimationSpeed animSpeed = AnimationSpeed::NORMAL;`.
+        *   Helpers: `getDfPlayerVolume()` (`3`–`30` via `(volume * 30 + 5) / 11`), `getBrightnessScale()` (`brightness / 11.0f`), and `getAnimationSpeedMultiplier()` (`0.5f` / `1.0f` / `1.5f`).
+
 *   **`src/farkle/include/GameState.h`**
     *   **Why:** Defines the core data structures, keeping data separate from logic.
     *   **Implementation Details:**
         *   `struct Player`: Will contain `std::string name;`, `int score;`, `int farkle_count;`, and `uint16_t hue;` (stored as a 0-65535 value for easy color wheel math and unified hardware rendering).
-        *   `struct GameState`: Will contain `std::vector<Player> players;`, `int atRiskScore;`, `int currentPlayerIndex;`, `bool finalRoundTriggered = false;`, `int targetScore = 10000;`, `uint32_t scoresVersion`.
-        *   `void reset()`: Resets all flags, clears the player list, and increments `scoresVersion`.
+        *   `struct GameState`: Will contain `std::vector<Player> players;`, `int atRiskScore;`, `int currentPlayerIndex;`, `bool finalRoundTriggered = false;`, `int targetScore = 10000;`, `uint32_t scoresVersion`, and `Settings settings;` (global preferences loaded from `/sys/settings.jsn`).
+        *   `void reset()`: Resets all per-game flags, clears the player list, and increments `scoresVersion`. **Preserves `settings`** so global preferences survive new/resumed games.
         *   **Color Management Utility**: A static or global helper function `uint16_t getNextPlayerHue(int playerCount)` will generate high-contrast "Golden Ratio" hues. This ensures the game engine defines the visual identity, while components handle the conversion to RGB/RGB565.
         *   `void updatePlayerScore(int playerIndex, int newScore)`: Helper to update score and increment `scoresVersion`.
         *   `void addPlayerScore(int playerIndex, int delta)`: Helper to add to score and increment `scoresVersion`.
@@ -125,15 +132,17 @@ The following files will be created or modified to implement the Game State Mach
 *   **`src/farkle/include/Game.h`** & **`src/farkle/src/Game.cpp`**
     *   **Why:** Implements the main `Game` engine class, which acts as a pure state machine manager and context for the phases.
     *   **Implementation Details:**
-        *   The header will define the `PhasePool` as a private struct containing one instance of each concrete phase, including `TargetScoreSelectionPhase` and `PlayerSelectionPhase`.
+        *   The header will define the `PhasePool` as a private struct containing one instance of each concrete phase, including `StartupPhase`, `SettingsMenuPhase`, `VolumeSettingsPhase`, `BrightnessSettingsPhase`, `AnimSpeedSettingsPhase`, `TargetScoreSelectionPhase`, and `PlayerSelectionPhase`.
         *   The class will own the `PhasePool`, the `GameState` object, `GamePhase* currentPhase`, and all hardware component classes.
         *   It will provide a public templated method for phases to acquire pointers to other phases: `template<typename T> T* getPhase();`.
         *   **Context Methods**:
+            *   `void applySettings(const Settings& settings)`: Applies volume (`soundPlayer.setVolume(...)`) and brightness scale (`applyBrightnessScale(...)`) to all affected hardware components (`scoreDisplay`, `grid`, `farkleLights`).
+            *   `void applyBrightnessScale(float scale)`: Pushes a brightness multiplier (`0.0f < scale <= 1.0f`) to `scoreDisplay`, `grid`, and `farkleLights` (used both by `applySettings()` and by `BrightnessSettingsPhase` for live brightness previews).
             *   `void setTargetScore(int target)`: Coordinated update that syncs `GameState`, `LedProgressGrid`, and `ScoreDisplay`.
             *   `void addPlayer(const std::string& name)`: Coordinated update that adds a player to `GameState` and calls `grid.addPlayer()` to assign a color.
             *   `bool canAddPlayer()`: Helper to query the hardware (`grid.isMaxPlayersReached()`).
             *   `void resetGame()`: Resets the `GameState` and hardware components to a clean state.
-        *   `Game::setup()` will initialize hardware, call `resetGame()`, and set the initial state: `currentPhase = &phasePool.targetScoreSelection;`.
+        *   `Game::setup()` will initialize hardware, load global settings via `memoryCard.loadSettings(state.settings)`, apply them (`applyBrightnessScale()` + pass initial volume to `soundPlayer.begin(state.settings.getDfPlayerVolume())` before `SFX_STARTUP` plays), call `resetGame()`, and set the initial state: `currentPhase = &phasePool.startup;`.
         *   `Game::loop()` will be a pure state machine engine, containing no game-specific logic:
             1.  Calculate `deltaTime`.
             2.  Read input from the `ControlPad`: `GameInput input = controlPad.read();`.
@@ -146,6 +155,11 @@ The following files will be created or modified to implement the Game State Mach
 Detailed implementation plans for each phase are organized by category:
 
 *   **[Pre-Game Phases](PRE_GAME_PHASES.md)**
+    *   `StartupPhase`
+    *   `SettingsMenuPhase`
+    *   `VolumeSettingsPhase`
+    *   `BrightnessSettingsPhase`
+    *   `AnimSpeedSettingsPhase`
     *   `TargetScoreSelectionPhase`
     *   `PlayerSelectionPhase`
 *   **[In-Game Phases](IN_GAME_PHASES.md)**

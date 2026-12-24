@@ -10,7 +10,16 @@ This document outlines the desired user experience and general gameplay flow for
 
 ## 1. Pre-Game Experience
 
-The game begins by guiding players through setup and configuration.
+The game begins at the Startup menu (`Farkle!`) where players can resume an active game (if one exists), start a new game, or open **Settings**.
+
+### 1.0 Settings Menu (Pre-Game Only)
+-   **Access:** Select `"Settings"` from the Startup menu. To keep gameplay controls simple, settings are only accessible before starting or resuming a game (players can reset the board, change settings, and select `"Resume Game"` to keep playing).
+-   **Categories:** Scrollable menu with `"Volume"`, `"Brightness"`, `"Anim Speed"`, and `"Back"` (pressing `CLEAR` also returns to the Startup menu).
+-   **Adjusting Values:**
+    *   **Volume (`1`–`11`, clamped, default `7`):** Plays the banking chime live on each step so players can hear the level.
+    *   **Brightness (`1`–`11`, clamped, default `11`):** Scales the 7-segment score displays and NeoPixel LEDs (LCD text display unchanged). Live preview illuminates the `Competition Score` (`10000`) and fills all 8 rows × 10 columns of the LED grid with 8 distinct saturated colors at the selected brightness.
+    *   **Animation Speed (`Slow`, `Normal`, `Fast`, clamped, default `Normal`):** Controls how fast score-transfer/drain animations run (`-50%`, `100%`, `+50%`).
+-   **Save vs. Cancel:** Pressing `SELECT` saves the setting to the SD card (`/sys/settings.jsn`) and returns to the Settings list; pressing `CLEAR` cancels without saving and reverts any live preview.
 
 ### 1.1 Target Score Selection
 -   **Initial State:** The scoreboard asks "Target Score?". The default selection is 10,000.
