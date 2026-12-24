@@ -124,6 +124,68 @@ void test_Undo_CompetitorDisplayUpdatedForLeader() {
     TEST_ASSERT_EQUAL_INT(1, game.state.currentCompetitorRank);
 }
 
+#define UNDO_FINAL_ROUND_PLAYER_COUNT 3
+#define UNDO_TARGET_SCORE 10000
+#define UNDO_SCORE_OVER_TARGET 10500
+#define UNDO_SCORE_BELOW_TARGET 9500
+#define UNDO_SCORE_P1_BEFORE 8000
+#define UNDO_SCORE_P1_AFTER 9000
+#define UNDO_PLAYER_ZERO 0
+#define UNDO_PLAYER_ONE 1
+#define UNDO_PLAYER_TWO 2
+#define UNDO_ZERO_FARKLES 0
+
+// Verifies that undoing the turn that pushed a player to or above targetScore
+// clears finalRoundTriggered and stops the competition score display from blinking.
+void test_Undo_ClearsFinalRoundWhenTriggeringTurnUndone() {
+    Game game;
+    setupGameWithPlayers(game, UNDO_FINAL_ROUND_PLAYER_COUNT);
+    game.state.targetScore = UNDO_TARGET_SCORE;
+
+    // Player 0 just crossed the target score, triggering the final round
+    game.state.players[UNDO_PLAYER_ZERO].score = UNDO_SCORE_OVER_TARGET;
+    game.state.players[UNDO_PLAYER_ONE].score = UNDO_SCORE_P1_BEFORE;
+    game.state.finalRoundTriggered = true;
+    game.state.currentPlayerIndex = UNDO_PLAYER_ONE;
+
+    // Render once before undo to confirm competition display is blinking
+    game.loop();
+    TEST_ASSERT_TRUE(game.scoreDisplay.captured_blinks[ScoreDisplay::DisplayType::COMPETITION_SCORE]);
+
+    // Undo Player 0's turn, reverting their score below target
+    configureMockUndo(game, UNDO_PLAYER_ZERO, UNDO_SCORE_BELOW_TARGET, UNDO_ZERO_FARKLES);
+    simulateButtonPress(game, ButtonAction::UNDO);
+
+    TEST_ASSERT_EQUAL_INT(UNDO_PLAYER_ZERO, game.state.currentPlayerIndex);
+    TEST_ASSERT_EQUAL_INT(UNDO_SCORE_BELOW_TARGET, game.state.players[UNDO_PLAYER_ZERO].score);
+    TEST_ASSERT_FALSE(game.state.finalRoundTriggered);
+    TEST_ASSERT_FALSE(game.scoreDisplay.captured_blinks[ScoreDisplay::DisplayType::COMPETITION_SCORE]);
+}
+
+// Verifies that undoing a later turn during the final round keeps finalRoundTriggered
+// active and keeps the competition score display blinking as long as another player
+// still has a score at or above targetScore.
+void test_Undo_KeepsFinalRoundWhenAnotherPlayerAtTarget() {
+    Game game;
+    setupGameWithPlayers(game, UNDO_FINAL_ROUND_PLAYER_COUNT);
+    game.state.targetScore = UNDO_TARGET_SCORE;
+
+    // Player 0 triggered the final round, then Player 1 took a final-round turn
+    game.state.players[UNDO_PLAYER_ZERO].score = UNDO_SCORE_OVER_TARGET;
+    game.state.players[UNDO_PLAYER_ONE].score = UNDO_SCORE_P1_AFTER;
+    game.state.finalRoundTriggered = true;
+    game.state.currentPlayerIndex = UNDO_PLAYER_TWO;
+
+    // Undo Player 1's turn; Player 0 is still over targetScore
+    configureMockUndo(game, UNDO_PLAYER_ONE, UNDO_SCORE_P1_BEFORE, UNDO_ZERO_FARKLES);
+    simulateButtonPress(game, ButtonAction::UNDO);
+
+    TEST_ASSERT_EQUAL_INT(UNDO_PLAYER_ONE, game.state.currentPlayerIndex);
+    TEST_ASSERT_EQUAL_INT(UNDO_SCORE_P1_BEFORE, game.state.players[UNDO_PLAYER_ONE].score);
+    TEST_ASSERT_TRUE(game.state.finalRoundTriggered);
+    TEST_ASSERT_TRUE(game.scoreDisplay.captured_blinks[ScoreDisplay::DisplayType::COMPETITION_SCORE]);
+}
+
 void run_undo_tests() {
     RUN_TEST(test_Undo_StepsBackAndRestoresScore);
     RUN_TEST(test_Undo_NoOpWhenJournalEmpty);
@@ -131,4 +193,6 @@ void run_undo_tests() {
     RUN_TEST(test_Undo_ClearsPendingAtRiskScore);
     RUN_TEST(test_Undo_RestoresFarkleCount);
     RUN_TEST(test_Undo_CompetitorDisplayUpdatedForLeader);
+    RUN_TEST(test_Undo_ClearsFinalRoundWhenTriggeringTurnUndone);
+    RUN_TEST(test_Undo_KeepsFinalRoundWhenAnotherPlayerAtTarget);
 }

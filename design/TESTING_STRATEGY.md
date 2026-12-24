@@ -190,6 +190,8 @@ We will structure our tests into three tiers based on scope and complexity. This
     *   **`test_Undo_ClearsPendingAtRiskScore`**: Verifies that a successful undo also clears any pending `atRiskScore` to 0, preventing phantom scores from the cancelled turn.
     *   **`test_Undo_RestoresFarkleCount`**: Verifies that the previous player's `farkle_count` (not just their score) is correctly restored from the undo record, covering the case where a player had accumulated consecutive farkles.
     *   **`test_Undo_CompetitorDisplayUpdatedForLeader`**: Verifies that when an undo lands on the leading player, `_recomputeLeaderboard` is called and `currentCompetitorRank` is set to 1 (showing 2nd place) rather than 0, preventing the leader from seeing their own score as the competitor.
+    *   **`test_Undo_ClearsFinalRoundWhenTriggeringTurnUndone`**: Verifies that undoing the turn that pushed a player to or above `targetScore` clears `finalRoundTriggered` and stops the `COMPETITION_SCORE` display from blinking.
+    *   **`test_Undo_KeepsFinalRoundWhenAnotherPlayerAtTarget`**: Verifies that undoing a later turn during the final round keeps `finalRoundTriggered` true and keeps `COMPETITION_SCORE` blinking while another player still has `score >= targetScore`.
 
 *   **`test_tie_breaking.cpp`**
     *   **`test_TieBreaking_Case1`**: Verifies that if multiple players reach the same score (exactly at target), the first one who reached it in the rotation wins. Also verifies the in-game ranked list logic during tiebreakers.
