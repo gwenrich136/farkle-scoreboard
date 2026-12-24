@@ -14,16 +14,12 @@ void ColorSelectionPhase::onEnter(Game& game, GameState& state) {
 }
 
 uint16_t ColorSelectionPhase::getCoarseHue() const {
-    return static_cast<uint16_t>((static_cast<uint32_t>(_coarseIndex) * COLOR_WHEEL_COARSE_HUE_STEP) % HUE_MAX_16BIT);
+    return colorWheelCoarseHue(_coarseIndex);
 }
 
 uint16_t ColorSelectionPhase::getCurrentHue() const {
     uint16_t coarseHue = getCoarseHue();
-    if (_stage == Stage::COARSE) {
-        return coarseHue;
-    }
-    int32_t offset = static_cast<int32_t>(_fineIndex - COLOR_WHEEL_FINE_MIDPOINT) * COLOR_WHEEL_FINE_HUE_STEP;
-    return static_cast<uint16_t>((static_cast<int32_t>(coarseHue) + offset + HUE_MAX_16BIT) % HUE_MAX_16BIT);
+    return (_stage == Stage::COARSE) ? coarseHue : colorWheelFineHue(coarseHue, _fineIndex);
 }
 
 GamePhase* ColorSelectionPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {

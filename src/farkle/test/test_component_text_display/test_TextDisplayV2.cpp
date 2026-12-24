@@ -131,6 +131,8 @@ void test_colorHSVtoRGB565(void) {
 #define COLOR_TEST_COUNT_ONE 1u
 #define COLOR_TEST_EXPECTED_FILLSCREEN_ONE 1
 #define COLOR_TEST_EXPECTED_FILLSCREEN_TWO 2
+#define COLOR_TEST_EXPECTED_FILLSCREEN_THREE 3
+#define COLOR_TEST_EXPECTED_FILLSCREEN_FOUR 4
 #define COLOR_TEST_CIRCLE_RADIUS 3
 #define COLOR_TEST_IDX_FIRST 0
 #define COLOR_TEST_IDX_TITLE 0
@@ -231,7 +233,8 @@ void test_colorHSVtoRGB888_AllSextants(void) {
 }
 
 // Verifies identical (title, hue) calls skip SPI redraws, changing hue alone refreshes only the
-// dynamic readout region with exact erase bounds without fillScreen, and changing title triggers a full redraw.
+// dynamic readout region with exact erase bounds without fillScreen, changing title triggers a full
+// redraw, and COLOR_SELECTION <-> SELECTION mode switches force full redraws (fillScreen).
 void test_printColorSelectionScreen_caching(void) {
     textDisplayV2->printColorSelectionScreen("Starting Color", COLOR_TEST_HUE_RED);
     size_t printsAfterFirst = mockAdafruitPrintCalls.size();
@@ -261,6 +264,14 @@ void test_printColorSelectionScreen_caching(void) {
     // Different title -> full redraw (fillScreen incremented)
     textDisplayV2->printColorSelectionScreen("Fine Tune Color", COLOR_TEST_HUE_GREEN);
     TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_FILLSCREEN_TWO, mockAdafruitFillScreenCount);
+
+    // Mode switch COLOR_SELECTION -> SELECTION (even with matching title & hue) -> full redraw
+    textDisplayV2->printSelectionScreen("Fine Tune Color", "Item", COLOR_TEST_HUE_GREEN);
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_FILLSCREEN_THREE, mockAdafruitFillScreenCount);
+
+    // Mode switch SELECTION -> COLOR_SELECTION (even with matching title & hue) -> full redraw
+    textDisplayV2->printColorSelectionScreen("Fine Tune Color", COLOR_TEST_HUE_GREEN);
+    TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_FILLSCREEN_FOUR, mockAdafruitFillScreenCount);
 }
 
 int main(int argc, char **argv) {

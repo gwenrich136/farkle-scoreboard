@@ -4,6 +4,8 @@
 #include <unity.h>
 #include "Arduino.h"
 
+#define COLOR_FINE_TUNE_SINGLE_STEP 1
+
 /**
  * test_TurnLifecycle_FullSetupAndTurn
  *
@@ -40,7 +42,7 @@ void test_TurnLifecycle_FullSetupAndTurn() {
     TEST_ASSERT_EQUAL_STRING("Starting Color", game.textDisplay.captured_colorSelectionTitle.c_str());
     simulateButtonPress(game, ButtonAction::SELECT); // Enter Fine Tune
     TEST_ASSERT_EQUAL_STRING("Fine Tune Color", game.textDisplay.captured_colorSelectionTitle.c_str());
-    simulateRotation(game, 1); // Fine-tune +1 step
+    simulateRotation(game, COLOR_FINE_TUNE_SINGLE_STEP); // Fine-tune +1 step
     uint16_t chosenFirstHue = game.textDisplay.captured_colorSelectionHue;
     simulateButtonPress(game, ButtonAction::SELECT); // Confirm -> Player Selection
     game.loop();

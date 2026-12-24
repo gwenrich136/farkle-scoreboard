@@ -13,7 +13,7 @@
 #define ARROW_SPACING 15
 
 // Color selection screen layout
-#define COLOR_SCREEN_TITLE_Y 40
+#define SCREEN_TITLE_Y 40
 #define COLOR_SCREEN_DYNAMIC_TOP_Y 70
 #define COLOR_SCREEN_DEG_Y 132
 #define COLOR_SCREEN_HEX_Y 182
@@ -161,7 +161,7 @@ void TextDisplayV2::printColorSelectionScreen(const char* title, uint16_t hue)
     _lastHue = hue;
 
     if (needsFullRedraw) {
-        drawCenteredText(title, &FreeSans12pt7b, ST77XX_WHITE, COLOR_SCREEN_TITLE_Y);
+        drawCenteredText(title, &FreeSans12pt7b, ST77XX_WHITE, SCREEN_TITLE_Y);
     }
 
     // Always treat hue as a real HSV hue (never the 0xFFFF white sentinel).
@@ -334,7 +334,7 @@ uint16_t TextDisplayV2::hueToDegrees(uint16_t hue) {
 }
 
 void TextDisplayV2::drawSelectionTitle(const char* title) {
-    drawCenteredText(title, nullptr, ST77XX_WHITE, COLOR_SCREEN_TITLE_Y);
+    drawCenteredText(title, nullptr, ST77XX_WHITE, SCREEN_TITLE_Y);
 }
 
 void TextDisplayV2::drawSelectionItem(const char* item, uint16_t color, int16_t& itemY, uint16_t& itemH) {
