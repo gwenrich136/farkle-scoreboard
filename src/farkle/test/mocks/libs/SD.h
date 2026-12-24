@@ -196,9 +196,10 @@ public:
 class SDClass {
 private:
     std::string _base_path;
+    bool _begin_result;
 
 public:
-    SDClass() : _base_path("mock_sd_root/") {
+    SDClass() : _base_path("mock_sd_root/"), _begin_result(true) {
         system(("mkdir -p " + _base_path).c_str());
     }
 
@@ -230,7 +231,11 @@ private:
 public:
 
     bool begin(uint8_t csPin) {
-        return true;
+        return _begin_result;
+    }
+
+    void _setBeginResult(bool result) {
+        _begin_result = result;
     }
 
     File open(const char *filename, uint8_t mode = FILE_READ) {

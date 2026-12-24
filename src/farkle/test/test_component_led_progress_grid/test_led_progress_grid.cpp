@@ -323,14 +323,19 @@ void test_LedProgressGrid_TenColumnProgressFill(void) {
 
 #define TEST_BRIGHTNESS_SCALE_HALF 0.5f
 #define TEST_BRIGHTNESS_SCALE_TINY 0.001f
+#define TEST_BRIGHTNESS_SCALE_ZERO 0.0f
+#define TEST_BRIGHTNESS_SCALE_NEGATIVE -0.25f
+#define TEST_BRIGHTNESS_SCALE_OVER 1.75f
 #define MOCK_BRIGHTNESS_HALF 64u        // round(128 * 0.5) = 64
 #define MOCK_BRIGHTNESS_MIN_CLAMPED 1u  // non-zero scaled pixel clamped >= 1
 #define MOCK_HUE_STEP_8_ROWS (65536u / 8u)
 #define EXPECTED_COLOR_SCALED_HALF (((uint32_t)TEST_HUE << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_HALF)
 #define EXPECTED_COLOR_SCALED_MIN (((uint32_t)TEST_HUE << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_MIN_CLAMPED)
+#define EXPECTED_COLOR_SCALED_ZERO (((uint32_t)TEST_HUE << 16) | (MOCK_SATURATION_FULL << 8) | MOCK_BRIGHTNESS_ZERO)
 
-// Verifies setBrightnessScale() scales pixel brightness proportionally (clamped >= 1 for non-zero pixels),
-// invalidates state cache, and displayBrightnessPreview() fills all 80 pixels across 8 distinct saturated row hues.
+// Verifies setBrightnessScale() scales pixel brightness proportionally (clamped >= 1 for positive scales,
+// 0 for <= 0.0f, 1.0f for > 1.0f), short-circuits unchanged scales, scales displayPlayersPregame(),
+// and displayBrightnessPreview() fills all 80 pixels across 8 saturated row hues and re-renders after clear().
 void test_LedProgressGrid_BrightnessScale_AndPreview(void) {
     grid->addPlayer(TEST_HUE);
     std::vector<int> scores = {TEST_SCORE_5000};
@@ -344,15 +349,40 @@ void test_LedProgressGrid_BrightnessScale_AndPreview(void) {
     TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
     TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_SCALED_HALF, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_2, COL_0)]);
 
+    // Re-applying identical scale short-circuits and does not invalidate cache
+    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
+    grid->setBrightnessScale(TEST_BRIGHTNESS_SCALE_HALF);
+    grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
+    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ZERO, mockNeoPixelShowCount);
+
     // Tiny positive scale clamps non-zero brightness to at least 1
     grid->setBrightnessScale(TEST_BRIGHTNESS_SCALE_TINY);
     grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
     TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_SCALED_MIN, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_2, COL_0)]);
 
+    // Zero and negative scales clamp to 0 (off)
+    grid->setBrightnessScale(TEST_BRIGHTNESS_SCALE_ZERO);
+    grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_SCALED_ZERO, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_2, COL_0)]);
+
+    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
+    grid->setBrightnessScale(TEST_BRIGHTNESS_SCALE_NEGATIVE);
+    grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
+    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ZERO, mockNeoPixelShowCount); // Already clamped at 0.0f
+
+    // Scale above 1.0 clamps to full brightness (128)
+    grid->setBrightnessScale(TEST_BRIGHTNESS_SCALE_OVER);
+    grid->update(scores.data(), scores.size(), TEST_PLAYER_INDEX_0, TEST_SCORE_ZERO);
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_FULL, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_2, COL_0)]);
+
+    // displayPlayersPregame() respects scaled brightness
+    grid->setBrightnessScale(TEST_BRIGHTNESS_SCALE_HALF);
+    grid->displayPlayersPregame(std::nullopt);
+    TEST_ASSERT_EQUAL_UINT32(EXPECTED_COLOR_SCALED_HALF, mockNeoPixelState[LedProgressGrid::get_pixel_index(ROW_2, COL_0)]);
+
     // Brightness preview fills all 8 rows x 10 cols with 8 distinct saturated hues at scaled brightness
     mockNeoPixelState.clear();
     mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
-    grid->setBrightnessScale(TEST_BRIGHTNESS_SCALE_HALF);
     grid->displayBrightnessPreview();
     TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
 
@@ -366,6 +396,12 @@ void test_LedProgressGrid_BrightnessScale_AndPreview(void) {
     TEST_ASSERT_EQUAL(EXPECTED_GRID_NUM_PIXELS, (int)mockNeoPixelState.size());
 
     // Repeated call with unchanged scale skips redundant hardware refresh
+    grid->displayBrightnessPreview();
+    TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+
+    // clear() invalidates preview cache so a subsequent displayBrightnessPreview() re-renders
+    grid->clear();
+    mockNeoPixelShowCount = TEST_SHOW_COUNT_ZERO;
     grid->displayBrightnessPreview();
     TEST_ASSERT_EQUAL(TEST_SHOW_COUNT_ONE, mockNeoPixelShowCount);
 }

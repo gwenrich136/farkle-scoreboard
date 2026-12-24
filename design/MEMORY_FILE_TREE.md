@@ -50,10 +50,10 @@ Stores persistent user preferences that apply globally across all new and resume
 | Field | Type | Valid Range | Default | Meaning |
 | :--- | :--- | :--- | :--- | :--- |
 | **`volume`** | `uint8_t` | `1`–`11` | `7` | Linearly mapped to DFPlayer volume `3`–`30` (`(volume * 30 + 5) / 11`; `7` → `19`, `11` → `30`). |
-| **`brightness`** | `uint8_t` | `1`–`11` | `11` | Linear scale `brightness / 11.0f` (`~0.091`–`1.0`) applied to `ScoreDisplay`, `LedProgressGrid`, and `FarkleWarningLights`. `TextDisplayV2` is unaffected. |
+| **`brightness`** | `uint8_t` | `1`–`11` | `11` | Linear scale `brightness / 11.0f` (`[1/11, 1.0f]`, within components' `[0.0f, 1.0f]` contract) applied to `ScoreDisplay`, `LedProgressGrid`, and `FarkleWarningLights`. `TextDisplayV2` is unaffected. |
 | **`animSpeed`** | `uint8_t` | `0`–`2` | `1` | `0` = `Slow` (`0.5×`), `1` = `Normal` (`1.0×`), `2` = `Fast` (`1.5×`) multiplier for score-drain animations. |
 
-- **Missing / Corrupt Fallback:** On boot (`MemoryCard::loadSettings()`), if `/sys/settings.jsn` does not exist, fails to parse, or the SD card is unavailable, the system silently falls back to the defaults above (and auto-creates `/sys/settings.jsn` with defaults when the SD card is writable). Out-of-range field values are clamped to their valid ranges.
+- **Missing / Corrupt / Partial Fallback & Safe Writes:** On boot (`MemoryCard::loadSettings()`), if SD initialization failed (`_sdAvailable == false`), the method returns `false` with defaults without touching the SD card. If `/sys/settings.jsn` is missing, fails to parse, or is not a JSON object (e.g., `[]`), the system falls back to defaults, rewrites `/sys/settings.jsn` via a temp file (`/sys/settings.tmp`), and returns `false`. Valid JSON objects retain defaults for missing, wrong-typed, or float keys, clamp integer fields to valid ranges, and return `true`. `saveSettings()` checks `SD.mkdir("/sys")`, writes and verifies `/sys/settings.tmp` before replacing `/sys/settings.jsn`, so a failed write never wipes a valid existing file.
 
 ---
 

@@ -1,17 +1,15 @@
 #include "LedProgressGrid.h"
+#include "BrightnessScale.h"
 #include "NeoPixelShow.h"
-#include <cmath>
 #include <cstring>
 
 #define DEFAULT_TARGET_SCORE 10000
 #define BLINK_HALF_PERIOD 500
 #define FULL_SATURATION 255
 #define DEFAULT_BRIGHTNESS 128
-#define MIN_NONZERO_BRIGHTNESS 1
-#define MAX_BRIGHTNESS 255
-#define BRIGHTNESS_SCALE_MIN 0.0f
-#define BRIGHTNESS_SCALE_MAX 1.0f
 #define HUE_WHEEL_SIZE 65536
+
+static_assert(GRID_ROWS <= MAX_PLAYERS, "GRID_ROWS must fit within State::scores");
 
 // Constructor: initializes the NeoPixel object for the 8x10 (80-LED) grid
 LedProgressGrid::LedProgressGrid(uint8_t pin)
@@ -109,20 +107,16 @@ void LedProgressGrid::clear() {
 }
 
 void LedProgressGrid::setBrightnessScale(float scale) {
-  if (scale < BRIGHTNESS_SCALE_MIN) scale = BRIGHTNESS_SCALE_MIN;
-  if (scale > BRIGHTNESS_SCALE_MAX) scale = BRIGHTNESS_SCALE_MAX;
-  _brightnessScale = scale;
+  float clamped = clampBrightnessScale(scale);
+  if (clamped == _brightnessScale) {
+    return;
+  }
+  _brightnessScale = clamped;
   _lastState.isDirty = true;
 }
 
 uint8_t LedProgressGrid::getScaledBrightness(uint8_t baseBrightness) const {
-  if (baseBrightness == 0 || _brightnessScale <= BRIGHTNESS_SCALE_MIN) {
-    return 0;
-  }
-  int scaled = static_cast<int>(roundf(baseBrightness * _brightnessScale));
-  if (scaled < MIN_NONZERO_BRIGHTNESS) return MIN_NONZERO_BRIGHTNESS;
-  if (scaled > MAX_BRIGHTNESS) return MAX_BRIGHTNESS;
-  return static_cast<uint8_t>(scaled);
+  return scaleBrightnessByte(baseBrightness, _brightnessScale);
 }
 
 void LedProgressGrid::displayBrightnessPreview() {

@@ -1,14 +1,11 @@
 #include "ScoreDisplay.h"
+#include "BrightnessScale.h"
 #include <Arduino.h> // Include Arduino.h for Serial.println
-#include <cmath>
 
 #define SCORE_BLINK_LOW 2
 #define SCORE_BLINK_HIGH 12
 #define SCORE_DEFAULT_INTENSITY 8
-#define SCORE_MIN_INTENSITY 0
 #define SCORE_MAX_INTENSITY 15
-#define SCORE_BRIGHTNESS_SCALE_MIN 0.0f
-#define SCORE_BRIGHTNESS_SCALE_MAX 1.0f
 
 // Standard 7-segment encoding for MAX7219 (DP A B C D E F G)
 // where A=bit6, B=bit5, etc.
@@ -30,7 +27,7 @@ static const uint8_t charToSegment(char c) {
 }
 
 ScoreDisplay::ScoreDisplay(int csPin)
-  : _csPin(csPin), _brightnessScale(SCORE_BRIGHTNESS_SCALE_MAX)
+  : _csPin(csPin), _brightnessScale(BRIGHTNESS_SCALE_MAX)
 {
   for (int i = 0; i < NUM_DISPLAY_TYPES; i++) {
     _deviceMap[i] = -1;
@@ -203,9 +200,11 @@ void ScoreDisplay::setState(DisplayType type, int number, bool blink, bool isCle
 }
 
 void ScoreDisplay::setBrightnessScale(float scale) {
-  if (scale < SCORE_BRIGHTNESS_SCALE_MIN) scale = SCORE_BRIGHTNESS_SCALE_MIN;
-  if (scale > SCORE_BRIGHTNESS_SCALE_MAX) scale = SCORE_BRIGHTNESS_SCALE_MAX;
-  _brightnessScale = scale;
+  float clamped = clampBrightnessScale(scale);
+  if (clamped == _brightnessScale) {
+    return;
+  }
+  _brightnessScale = clamped;
 
   // Invalidate cached intensity so the next print_number() pushes the scaled value.
   for (int i = 0; i < NUM_DISPLAY_TYPES; i++) {
@@ -214,8 +213,5 @@ void ScoreDisplay::setBrightnessScale(float scale) {
 }
 
 int ScoreDisplay::getScaledIntensity(int baseIntensity) const {
-  int scaled = static_cast<int>(roundf(baseIntensity * _brightnessScale));
-  if (scaled < SCORE_MIN_INTENSITY) return SCORE_MIN_INTENSITY;
-  if (scaled > SCORE_MAX_INTENSITY) return SCORE_MAX_INTENSITY;
-  return scaled;
+  return scaleIntensity(baseIntensity, _brightnessScale, SCORE_MAX_INTENSITY);
 }

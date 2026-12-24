@@ -1,14 +1,11 @@
 #include "phases/BrightnessSettingsPhase.h"
 #include "Game.h"
-#include <cstdio>
 
 #define BRIGHTNESS_SETTINGS_TITLE "Brightness"
-#define BRIGHTNESS_VALUE_BUFFER_SIZE 4
 
 void BrightnessSettingsPhase::applyPendingBrightness(Game& game, const GameState& state) const {
-    Settings previewSettings = state.settings;
-    previewSettings.brightness = _pendingBrightness;
-    game.applyBrightnessScale(previewSettings.getBrightnessScale());
+    (void)state;
+    game.applyBrightnessScale(Settings::brightnessScaleFor(_pendingBrightness));
 }
 
 void BrightnessSettingsPhase::onEnter(Game& game, GameState& state) {
@@ -18,14 +15,16 @@ void BrightnessSettingsPhase::onEnter(Game& game, GameState& state) {
 
 GamePhase* BrightnessSettingsPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (input.action == ButtonAction::SELECT) {
-        state.settings.brightness = _pendingBrightness;
-        game.applySettings(state.settings);
-        game.getMemoryCard().saveSettings(state.settings);
+        if (_pendingBrightness != state.settings.brightness) {
+            state.settings.brightness = _pendingBrightness;
+            game.getMemoryCard().saveSettings(state.settings);
+        }
+        game.applyBrightnessScale(state.settings.getBrightnessScale());
         return game.getPhase<SettingsMenuPhase>();
     }
 
     if (input.action == ButtonAction::CLEAR) {
-        game.applySettings(state.settings);
+        game.applyBrightnessScale(state.settings.getBrightnessScale());
         return game.getPhase<SettingsMenuPhase>();
     }
 
@@ -45,7 +44,5 @@ void BrightnessSettingsPhase::updateProgressGrid(const GameState& state, const D
 }
 
 void BrightnessSettingsPhase::updateTextDisplay(const GameState& state, const Displays& displays) {
-    char valueStr[BRIGHTNESS_VALUE_BUFFER_SIZE];
-    snprintf(valueStr, sizeof(valueStr), "%u", _pendingBrightness);
-    displays.textDisplay.printSelectionScreen(BRIGHTNESS_SETTINGS_TITLE, valueStr);
+    printUintSelection(displays, BRIGHTNESS_SETTINGS_TITLE, _pendingBrightness);
 }

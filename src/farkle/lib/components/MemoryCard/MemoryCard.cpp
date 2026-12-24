@@ -7,11 +7,13 @@
 
 #define SYS_DIR_PATH "/sys"
 #define SETTINGS_FILE_PATH "/sys/settings.jsn"
+#define SETTINGS_TEMP_PATH "/sys/settings.tmp"
+#define SETTINGS_FILE_MAX_BYTES 128
 #define SETTINGS_KEY_VOLUME "volume"
 #define SETTINGS_KEY_BRIGHTNESS "brightness"
 #define SETTINGS_KEY_ANIM_SPEED "animSpeed"
 
-MemoryCard::MemoryCard(int csPin) : _csPin(csPin), _activeGameId(0), _currentIndex(-1) {
+MemoryCard::MemoryCard(int csPin) : _csPin(csPin), _sdAvailable(false), _activeGameId(0), _currentIndex(-1) {
     for (int i = 0; i < MAX_POOL_PLAYERS; i++) {
         _playerPool[i].name[0] = '\0';
         _playerPool[i].frequency = 0;
@@ -20,7 +22,8 @@ MemoryCard::MemoryCard(int csPin) : _csPin(csPin), _activeGameId(0), _currentInd
 }
 
 bool MemoryCard::begin() {
-    if (!SD.begin(_csPin)) {
+    _sdAvailable = SD.begin(_csPin);
+    if (!_sdAvailable) {
         return false;
     }
 
@@ -211,8 +214,8 @@ uint32_t MemoryCard::getOrGenerateNextGameId() {
             nextId = idStr.toInt();
             f.close();
         }
-    } else if (!SD.exists("/sys")) {
-        SD.mkdir("/sys");
+    } else if (!SD.exists(SYS_DIR_PATH)) {
+        SD.mkdir(SYS_DIR_PATH);
     }
 
     // Increment and save
@@ -337,8 +340,8 @@ bool MemoryCard::replayGameJournal(GameState& state) {
 
 void MemoryCard::setActiveGameId(uint32_t id) {
     _activeGameId = id;
-    if (!SD.exists("/sys")) {
-        SD.mkdir("/sys");
+    if (!SD.exists(SYS_DIR_PATH)) {
+        SD.mkdir(SYS_DIR_PATH);
     }
     SD.remove("/sys/curr_id.txt");
     File f = SD.open("/sys/curr_id.txt", FILE_WRITE);
@@ -589,6 +592,10 @@ bool MemoryCard::loadSettings(Settings& outSettings) {
     // Always seed valid defaults so missing, corrupt, or unavailable SD falls back safely.
     outSettings = Settings();
 
+    if (!_sdAvailable) {
+        return false;
+    }
+
     if (!SD.exists(SETTINGS_FILE_PATH)) {
         saveSettings(outSettings);
         return false;
@@ -622,13 +629,11 @@ bool MemoryCard::loadSettings(Settings& outSettings) {
 }
 
 bool MemoryCard::saveSettings(const Settings& settings) {
-    if (!SD.exists(SYS_DIR_PATH)) {
-        SD.mkdir(SYS_DIR_PATH);
+    if (!_sdAvailable) {
+        return false;
     }
 
-    SD.remove(SETTINGS_FILE_PATH);
-    File f = SD.open(SETTINGS_FILE_PATH, FILE_WRITE);
-    if (!f) {
+    if (!SD.exists(SYS_DIR_PATH) && !SD.mkdir(SYS_DIR_PATH)) {
         return false;
     }
 
@@ -637,9 +642,46 @@ bool MemoryCard::saveSettings(const Settings& settings) {
     doc[SETTINGS_KEY_BRIGHTNESS] = Settings::clampBrightness(settings.brightness);
     doc[SETTINGS_KEY_ANIM_SPEED] = static_cast<uint8_t>(Settings::clampAnimSpeed(static_cast<int>(settings.animSpeed)));
 
-    size_t bytesWritten = serializeJson(doc, f);
-    f.flush();
-    f.close();
+    // Write and verify via a temp file first so failures never wipe an existing settings.jsn.
+    SD.remove(SETTINGS_TEMP_PATH);
+    File tmpOut = SD.open(SETTINGS_TEMP_PATH, FILE_WRITE);
+    if (!tmpOut) {
+        return false;
+    }
 
-    return bytesWritten > 0;
+    size_t bytesWritten = serializeJson(doc, tmpOut);
+    tmpOut.flush();
+    tmpOut.close();
+
+    if (bytesWritten == 0 || bytesWritten > SETTINGS_FILE_MAX_BYTES) {
+        SD.remove(SETTINGS_TEMP_PATH);
+        return false;
+    }
+
+    File tmpIn = SD.open(SETTINGS_TEMP_PATH, FILE_READ);
+    if (!tmpIn) {
+        SD.remove(SETTINGS_TEMP_PATH);
+        return false;
+    }
+
+    uint8_t buffer[SETTINGS_FILE_MAX_BYTES];
+    size_t bytesRead = tmpIn.read(buffer, sizeof(buffer));
+    tmpIn.close();
+    SD.remove(SETTINGS_TEMP_PATH);
+
+    if (bytesRead != bytesWritten || bytesRead == 0) {
+        return false;
+    }
+
+    SD.remove(SETTINGS_FILE_PATH);
+    File out = SD.open(SETTINGS_FILE_PATH, FILE_WRITE);
+    if (!out) {
+        return false;
+    }
+
+    size_t copied = out.write(buffer, bytesRead);
+    out.flush();
+    out.close();
+
+    return copied == bytesRead;
 }

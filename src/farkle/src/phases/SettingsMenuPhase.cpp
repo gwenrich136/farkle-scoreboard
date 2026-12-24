@@ -40,8 +40,7 @@ GamePhase* SettingsMenuPhase::update(Game& game, GameState& state, GameInput inp
     }
 
     if (input.action == ButtonAction::NONE && input.rotationDelta != 0) {
-        int count = static_cast<int>(SettingsMenuOption::COUNT);
-        _selectionIndex = ((_selectionIndex + input.rotationDelta) % count + count) % count;
+        _selectionIndex = wrapIndex(_selectionIndex, input.rotationDelta, static_cast<int>(SettingsMenuOption::COUNT));
     }
 
     return this;

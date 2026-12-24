@@ -53,22 +53,34 @@ void test_StartupPhase_Resume_InitialState() {
     TEST_ASSERT_EQUAL_STRING("Resume Game", game.textDisplay.captured_item.c_str());
 }
 
-// Verifies navigating the resume menu across Resume Game, New Game, and Settings with wrap-around.
+#define STARTUP_STEP_FORWARD 1
+#define STARTUP_STEP_BACKWARD -1
+#define STARTUP_STEP_MULTI_FORWARD 2
+#define STARTUP_STEP_MULTI_BACKWARD -2
+
+// Verifies navigating the resume menu across Resume Game, New Game, and Settings with single and multi-tick wrap-around.
 void test_StartupPhase_Resume_Navigation() {
     Game game;
     game.getMemoryCard().mock_hasActiveGame_result = true;
     game.setup();
 
-    simulateRotation(game, 1);
+    simulateRotation(game, STARTUP_STEP_FORWARD);
     TEST_ASSERT_EQUAL_STRING("New Game", game.textDisplay.captured_item.c_str());
 
-    simulateRotation(game, 1);
+    simulateRotation(game, STARTUP_STEP_FORWARD);
     TEST_ASSERT_EQUAL_STRING("Settings", game.textDisplay.captured_item.c_str());
 
-    simulateRotation(game, 1);
+    simulateRotation(game, STARTUP_STEP_FORWARD);
     TEST_ASSERT_EQUAL_STRING("Resume Game", game.textDisplay.captured_item.c_str());
 
-    simulateRotation(game, -1);
+    simulateRotation(game, STARTUP_STEP_BACKWARD);
+    TEST_ASSERT_EQUAL_STRING("Settings", game.textDisplay.captured_item.c_str());
+
+    // Multi-tick delta wraps accurately by 2 slots (Settings -> New Game -> Resume Game)
+    simulateRotation(game, STARTUP_STEP_MULTI_FORWARD);
+    TEST_ASSERT_EQUAL_STRING("New Game", game.textDisplay.captured_item.c_str());
+
+    simulateRotation(game, STARTUP_STEP_MULTI_BACKWARD);
     TEST_ASSERT_EQUAL_STRING("Settings", game.textDisplay.captured_item.c_str());
 }
 
@@ -168,9 +180,6 @@ void test_StartupPhase_ResumeGameSound() {
     TEST_ASSERT_TRUE(game.soundPlayer.play_called);
     TEST_ASSERT_EQUAL_INT(SFX_RESUME_GAME, game.soundPlayer.last_played_effect);
 }
-
-#define STARTUP_STEP_FORWARD 1
-#define STARTUP_STEP_BACKWARD -1
 
 // Verifies "Settings" is accessible from StartupPhase both with and without an active game,
 // clears the progress grid, and transitions to SettingsMenuPhase on SELECT.

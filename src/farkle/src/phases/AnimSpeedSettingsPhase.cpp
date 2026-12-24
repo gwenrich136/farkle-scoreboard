@@ -12,8 +12,10 @@ void AnimSpeedSettingsPhase::onEnter(Game& game, GameState& state) {
 
 GamePhase* AnimSpeedSettingsPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (input.action == ButtonAction::SELECT) {
-        state.settings.animSpeed = _pendingAnimSpeed;
-        game.getMemoryCard().saveSettings(state.settings);
+        if (_pendingAnimSpeed != state.settings.animSpeed) {
+            state.settings.animSpeed = _pendingAnimSpeed;
+            game.getMemoryCard().saveSettings(state.settings);
+        }
         return game.getPhase<SettingsMenuPhase>();
     }
 

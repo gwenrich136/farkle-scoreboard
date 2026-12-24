@@ -42,16 +42,6 @@ GamePhase* StartupPhase::launchStartNewGame(Game& game, GameState& state) {
 }
 
 GamePhase* StartupPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
-    if (_options.size() > 1) {
-        if (input.rotationDelta > 0) {
-            _selectionIndex = (_selectionIndex + 1) % _options.size();
-        } else if (input.rotationDelta < 0) {
-            _selectionIndex = (_selectionIndex - 1 + _options.size()) % _options.size();
-        }
-    } else {
-        _selectionIndex = 0;
-    }
-
     if (input.action == ButtonAction::SELECT) {
         switch (getSelectedOption()) {
             case StartupOption::RESUME_GAME:
@@ -62,6 +52,10 @@ GamePhase* StartupPhase::update(Game& game, GameState& state, GameInput input, u
             default:
                 return launchStartNewGame(game, state);
         }
+    }
+
+    if (input.action == ButtonAction::NONE && input.rotationDelta != 0) {
+        _selectionIndex = wrapIndex(_selectionIndex, input.rotationDelta, static_cast<int>(_options.size()));
     }
 
     return this;

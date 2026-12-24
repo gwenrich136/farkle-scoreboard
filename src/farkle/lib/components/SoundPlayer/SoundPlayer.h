@@ -14,11 +14,12 @@
 
 #include <Arduino.h>
 #include <DFRobotDFPlayerMini.h>
+#include "Settings.h"
 
 #define SFX_VICTORY_COUNT 3
-#define SOUND_VOLUME_MIN 0
-#define SOUND_VOLUME_MAX 30
-#define DEFAULT_SOUND_VOLUME 19 // Matches Settings default volume 7/11: (7 * 30 + 5) / 11
+#define SOUND_VOLUME_MIN SETTINGS_DFPLAYER_VOLUME_MIN
+#define SOUND_VOLUME_MAX SETTINGS_DFPLAYER_VOLUME_MAX
+#define DEFAULT_SOUND_VOLUME ((SETTINGS_VOLUME_DEFAULT * SETTINGS_DFPLAYER_VOLUME_MAX + SETTINGS_DFPLAYER_ROUNDING_OFFSET) / SETTINGS_VOLUME_MAX)
 
 enum SoundEffect {
     SFX_NONE = 0,            // Sentinel — no file, no playback

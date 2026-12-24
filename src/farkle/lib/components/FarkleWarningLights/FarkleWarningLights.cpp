@@ -1,14 +1,10 @@
 #include "FarkleWarningLights.h"
+#include "BrightnessScale.h"
 #include "NeoPixelShow.h"
-#include <cmath>
 
 #define NUM_LEDS 8
 #define STANDARD_BRIGHTNESS 128
 #define PAIN_BRIGHTNESS 255
-#define MIN_NONZERO_BRIGHTNESS 1
-#define MAX_BRIGHTNESS 255
-#define BRIGHTNESS_SCALE_MIN 0.0f
-#define BRIGHTNESS_SCALE_MAX 1.0f
 
 FarkleWarningLights::FarkleWarningLights(int pin)
   : _pixels(NUM_LEDS, pin, NEO_GRB + NEO_KHZ800),
@@ -18,20 +14,16 @@ FarkleWarningLights::FarkleWarningLights(int pin)
 }
 
 void FarkleWarningLights::setBrightnessScale(float scale) {
-    if (scale < BRIGHTNESS_SCALE_MIN) scale = BRIGHTNESS_SCALE_MIN;
-    if (scale > BRIGHTNESS_SCALE_MAX) scale = BRIGHTNESS_SCALE_MAX;
-    _brightnessScale = scale;
+    float clamped = clampBrightnessScale(scale);
+    if (clamped == _brightnessScale) {
+        return;
+    }
+    _brightnessScale = clamped;
     _lastState.isDirty = true;
 }
 
 uint8_t FarkleWarningLights::getScaledBrightness(uint8_t baseBrightness) const {
-    if (baseBrightness == 0 || _brightnessScale <= BRIGHTNESS_SCALE_MIN) {
-        return 0;
-    }
-    int scaled = static_cast<int>(roundf(baseBrightness * _brightnessScale));
-    if (scaled < MIN_NONZERO_BRIGHTNESS) return MIN_NONZERO_BRIGHTNESS;
-    if (scaled > MAX_BRIGHTNESS) return MAX_BRIGHTNESS;
-    return static_cast<uint8_t>(scaled);
+    return scaleBrightnessByte(baseBrightness, _brightnessScale);
 }
 
 void FarkleWarningLights::begin() {

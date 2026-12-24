@@ -270,6 +270,7 @@ void test_ScoreDisplay_Security_NegativeOverflow(void) {
 #define SCORE_BRIGHTNESS_SCALE_MIN_LEVEL (1.0f / 11.0f)
 #define SCORE_BRIGHTNESS_SCALE_OVER 2.0f
 #define SCORE_BRIGHTNESS_SCALE_ZERO 0.0f
+#define SCORE_BRIGHTNESS_SCALE_NEGATIVE -0.5f
 #define SCORE_EXPECTED_INTENSITY_DEFAULT_HALF 4     // round(8 * 0.5) = 4
 #define SCORE_EXPECTED_INTENSITY_BLINK_LOW_HALF 1   // round(2 * 0.5) = 1
 #define SCORE_EXPECTED_INTENSITY_BLINK_HIGH_HALF 6  // round(12 * 0.5) = 6
@@ -277,24 +278,33 @@ void test_ScoreDisplay_Security_NegativeOverflow(void) {
 #define SCORE_EXPECTED_INTENSITY_DEFAULT_FULL 8     // clamped scale 1.0 -> 8
 #define SCORE_EXPECTED_INTENSITY_CLAMPED_ZERO 0
 #define SCORE_BRIGHTNESS_BLINK_STEP_MS 500
+#define SCORE_BRIGHTNESS_BLINK_CYCLE_MS (2 * SCORE_BRIGHTNESS_BLINK_STEP_MS)
 #define SCORE_DEVICE_AT_RISK 0
+#define SCORE_COUNT_ZERO 0
 
 // Verifies setBrightnessScale() scales normal (8) and blink (2/12) intensities within 0-15,
-// clamps out-of-range scales, and invalidates cached intensity so the next print_number() updates hardware.
+// clamps out-of-range scales (including negative and > 1.0), short-circuits unchanged scales,
+// and invalidates cached intensity so the next print_number() updates hardware.
 void test_ScoreDisplay_BrightnessScale(void) {
     // Align millis to even 500ms blink window (BLINK_LOW)
-    unsigned long offset = (2 * SCORE_BRIGHTNESS_BLINK_STEP_MS) - (millis() % (2 * SCORE_BRIGHTNESS_BLINK_STEP_MS));
+    unsigned long offset = SCORE_BRIGHTNESS_BLINK_CYCLE_MS - (millis() % SCORE_BRIGHTNESS_BLINK_CYCLE_MS);
     advance_millis(offset);
 
     display->print_number(SCORE_BRIGHTNESS_TEST_NUMBER, ScoreDisplay::DisplayType::AT_RISK_SCORE, false);
     TEST_ASSERT_EQUAL_INT(SCORE_EXPECTED_INTENSITY_DEFAULT_FULL, mockLedIntensity[SCORE_DEVICE_AT_RISK]);
 
     // Scaling to 0.5 invalidates cached intensity and forces a hardware update on identical number
-    mockSetIntensityCount = 0;
+    mockSetIntensityCount = SCORE_COUNT_ZERO;
     display->setBrightnessScale(SCORE_BRIGHTNESS_SCALE_HALF);
     display->print_number(SCORE_BRIGHTNESS_TEST_NUMBER, ScoreDisplay::DisplayType::AT_RISK_SCORE, false);
-    TEST_ASSERT_TRUE(mockSetIntensityCount > 0);
+    TEST_ASSERT_TRUE(mockSetIntensityCount > SCORE_COUNT_ZERO);
     TEST_ASSERT_EQUAL_INT(SCORE_EXPECTED_INTENSITY_DEFAULT_HALF, mockLedIntensity[SCORE_DEVICE_AT_RISK]);
+
+    // Re-applying identical scale short-circuits and skips redundant hardware update
+    mockSetIntensityCount = SCORE_COUNT_ZERO;
+    display->setBrightnessScale(SCORE_BRIGHTNESS_SCALE_HALF);
+    display->print_number(SCORE_BRIGHTNESS_TEST_NUMBER, ScoreDisplay::DisplayType::AT_RISK_SCORE, false);
+    TEST_ASSERT_EQUAL_INT(SCORE_COUNT_ZERO, mockSetIntensityCount);
 
     // Blink LOW/HIGH scale proportionally
     display->print_number(SCORE_BRIGHTNESS_TEST_NUMBER, ScoreDisplay::DisplayType::AT_RISK_SCORE, true);
@@ -308,13 +318,19 @@ void test_ScoreDisplay_BrightnessScale(void) {
     display->print_number(SCORE_BRIGHTNESS_TEST_NUMBER, ScoreDisplay::DisplayType::AT_RISK_SCORE, false);
     TEST_ASSERT_EQUAL_INT(SCORE_EXPECTED_INTENSITY_DEFAULT_MIN, mockLedIntensity[SCORE_DEVICE_AT_RISK]);
 
-    // Scale above 1.0 clamps to 1.0; scale 0.0 clamps intensity to 0
+    // Scale above 1.0 clamps to 1.0; scale 0.0 and negative scales clamp intensity to 0
     display->setBrightnessScale(SCORE_BRIGHTNESS_SCALE_OVER);
     display->print_number(SCORE_BRIGHTNESS_TEST_NUMBER, ScoreDisplay::DisplayType::AT_RISK_SCORE, false);
     TEST_ASSERT_EQUAL_INT(SCORE_EXPECTED_INTENSITY_DEFAULT_FULL, mockLedIntensity[SCORE_DEVICE_AT_RISK]);
 
     display->setBrightnessScale(SCORE_BRIGHTNESS_SCALE_ZERO);
     display->print_number(SCORE_BRIGHTNESS_TEST_NUMBER, ScoreDisplay::DisplayType::AT_RISK_SCORE, false);
+    TEST_ASSERT_EQUAL_INT(SCORE_EXPECTED_INTENSITY_CLAMPED_ZERO, mockLedIntensity[SCORE_DEVICE_AT_RISK]);
+
+    mockSetIntensityCount = SCORE_COUNT_ZERO;
+    display->setBrightnessScale(SCORE_BRIGHTNESS_SCALE_NEGATIVE);
+    display->print_number(SCORE_BRIGHTNESS_TEST_NUMBER, ScoreDisplay::DisplayType::AT_RISK_SCORE, false);
+    TEST_ASSERT_EQUAL_INT(SCORE_COUNT_ZERO, mockSetIntensityCount); // Already clamped at 0.0f
     TEST_ASSERT_EQUAL_INT(SCORE_EXPECTED_INTENSITY_CLAMPED_ZERO, mockLedIntensity[SCORE_DEVICE_AT_RISK]);
 }
 

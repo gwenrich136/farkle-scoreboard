@@ -168,43 +168,76 @@ void test_Alternate_SmoothTransition(void) {
 
 #define WARNING_SCALE_HALF 0.5f
 #define WARNING_SCALE_TINY 0.001f
+#define WARNING_SCALE_ZERO 0.0f
+#define WARNING_SCALE_NEGATIVE -0.5f
+#define WARNING_SCALE_OVER 2.0f
 #define WARNING_COLOR_WHITE_HALF 0x00000040u    // h=0, s=0, v=round(128*0.5)=64
 #define WARNING_COLOR_RED_PAIN_HALF 0x0000FF80u // h=0, s=255, v=round(255*0.5)=128
 #define WARNING_COLOR_WHITE_MIN 0x00000001u     // h=0, s=0, v=1 (clamped >= 1)
 #define WARNING_COLOR_RED_PAIN_MIN 0x0000FF01u  // h=0, s=255, v=1 (clamped >= 1)
+#define WARNING_COLOR_WHITE_ZERO 0x00000000u    // h=0, s=0, v=0 (off at scale 0.0f)
 #define WARNING_PLAYER_COUNT_FOUR 4
 #define WARNING_ACTIVE_PLAYER_ZERO 0
 #define WARNING_MS_PERIOD 1000
+#define WARNING_SHOW_COUNT_ZERO 0
+#define WARNING_SHOW_COUNT_ONE 1
 
-// Verifies setBrightnessScale() scales both standard (128) and alternate/pain (255)
-// NeoPixel brightness values, clamps non-zero outputs >= 1, and invalidates the cache.
+// Verifies setBrightnessScale() scales standard (128) and alternate/pain (255) NeoPixel brightness,
+// clamps non-zero outputs >= 1 and out-of-range scales to [0.0f, 1.0f], short-circuits unchanged scales,
+// and confirms alternate() invalidates _lastState.isDirty so an identical update() refreshes.
 void test_FarkleWarningLights_BrightnessScale(void) {
     int farkleCounts[] = {0, 0, 0, 0};
 
     // Baseline at full scale (1.0)
     lights->update(farkleCounts, WARNING_PLAYER_COUNT_FOUR, WARNING_ACTIVE_PLAYER_ZERO, true);
-    TEST_ASSERT_EQUAL_HEX32(COLOR_WHITE_DIM, mockNeoPixelState[0]);
+    TEST_ASSERT_EQUAL_HEX32(COLOR_WHITE_DIM, mockNeoPixelState[WARNING_ACTIVE_PLAYER_ZERO]);
 
     // Scale to 0.5 -> invalidates cache and refreshes standard brightness to 64
-    mockNeoPixelShowCount = 0;
+    mockNeoPixelShowCount = WARNING_SHOW_COUNT_ZERO;
     lights->setBrightnessScale(WARNING_SCALE_HALF);
     lights->update(farkleCounts, WARNING_PLAYER_COUNT_FOUR, WARNING_ACTIVE_PLAYER_ZERO, true);
-    TEST_ASSERT_EQUAL(1, mockNeoPixelShowCount);
-    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_WHITE_HALF, mockNeoPixelState[0]);
+    TEST_ASSERT_EQUAL(WARNING_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_WHITE_HALF, mockNeoPixelState[WARNING_ACTIVE_PLAYER_ZERO]);
 
-    // Alternate/pain mode scales full brightness (255 -> 128 at 0.5x)
+    // Re-applying identical scale short-circuits and avoids redraw
+    mockNeoPixelShowCount = WARNING_SHOW_COUNT_ZERO;
+    lights->setBrightnessScale(WARNING_SCALE_HALF);
+    lights->update(farkleCounts, WARNING_PLAYER_COUNT_FOUR, WARNING_ACTIVE_PLAYER_ZERO, true);
+    TEST_ASSERT_EQUAL(WARNING_SHOW_COUNT_ZERO, mockNeoPixelShowCount);
+
+    // Alternate/pain mode scales full brightness (255 -> 128 at 0.5x) and invalidates update cache
     unsigned long offset = WARNING_MS_PERIOD - (millis() % WARNING_MS_PERIOD);
     advance_millis(offset); // Align to t=0ms (Red phase)
     lights->alternate(WARNING_ACTIVE_PLAYER_ZERO, WARNING_PLAYER_COUNT_FOUR);
-    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_RED_PAIN_HALF, mockNeoPixelState[0]);
+    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_RED_PAIN_HALF, mockNeoPixelState[WARNING_ACTIVE_PLAYER_ZERO]);
+
+    mockNeoPixelShowCount = WARNING_SHOW_COUNT_ZERO;
+    lights->update(farkleCounts, WARNING_PLAYER_COUNT_FOUR, WARNING_ACTIVE_PLAYER_ZERO, true);
+    TEST_ASSERT_EQUAL(WARNING_SHOW_COUNT_ONE, mockNeoPixelShowCount);
+    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_WHITE_HALF, mockNeoPixelState[WARNING_ACTIVE_PLAYER_ZERO]);
 
     // Tiny positive scale clamps non-zero brightness to at least 1 for both modes
     lights->setBrightnessScale(WARNING_SCALE_TINY);
     lights->update(farkleCounts, WARNING_PLAYER_COUNT_FOUR, WARNING_ACTIVE_PLAYER_ZERO, true);
-    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_WHITE_MIN, mockNeoPixelState[0]);
+    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_WHITE_MIN, mockNeoPixelState[WARNING_ACTIVE_PLAYER_ZERO]);
 
     lights->alternate(WARNING_ACTIVE_PLAYER_ZERO, WARNING_PLAYER_COUNT_FOUR);
-    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_RED_PAIN_MIN, mockNeoPixelState[0]);
+    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_RED_PAIN_MIN, mockNeoPixelState[WARNING_ACTIVE_PLAYER_ZERO]);
+
+    // Zero and negative scales clamp to off (0)
+    lights->setBrightnessScale(WARNING_SCALE_ZERO);
+    lights->update(farkleCounts, WARNING_PLAYER_COUNT_FOUR, WARNING_ACTIVE_PLAYER_ZERO, true);
+    TEST_ASSERT_EQUAL_HEX32(WARNING_COLOR_WHITE_ZERO, mockNeoPixelState[WARNING_ACTIVE_PLAYER_ZERO]);
+
+    mockNeoPixelShowCount = WARNING_SHOW_COUNT_ZERO;
+    lights->setBrightnessScale(WARNING_SCALE_NEGATIVE);
+    lights->update(farkleCounts, WARNING_PLAYER_COUNT_FOUR, WARNING_ACTIVE_PLAYER_ZERO, true);
+    TEST_ASSERT_EQUAL(WARNING_SHOW_COUNT_ZERO, mockNeoPixelShowCount);
+
+    // Scale above 1.0 clamps to full standard brightness (128)
+    lights->setBrightnessScale(WARNING_SCALE_OVER);
+    lights->update(farkleCounts, WARNING_PLAYER_COUNT_FOUR, WARNING_ACTIVE_PLAYER_ZERO, true);
+    TEST_ASSERT_EQUAL_HEX32(COLOR_WHITE_DIM, mockNeoPixelState[WARNING_ACTIVE_PLAYER_ZERO]);
 }
 
 int main(void) {

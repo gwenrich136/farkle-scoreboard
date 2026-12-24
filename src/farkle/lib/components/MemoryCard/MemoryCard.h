@@ -79,6 +79,7 @@ public:
 
 private:
     int _csPin;
+    bool _sdAvailable;
     uint32_t _activeGameId;
     PlayerRecord _playerPool[MAX_POOL_PLAYERS];
     int _currentIndex;

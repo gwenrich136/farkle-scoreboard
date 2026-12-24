@@ -36,6 +36,7 @@ public:
  * Responsibilities:
  * - Implement shared display logic for setup/menu phases.
  * - Provide virtual hooks for progress grid and text display updates.
+ * - Provide small shared menu helpers (wrapIndex, printUintSelection).
  */
 class PreGamePhase : public GamePhase {
 public:
@@ -45,6 +46,9 @@ protected:
     // Virtual hooks to allow overriding specific parts of the display
     virtual void updateProgressGrid(const GameState& state, const Displays& displays) {}
     virtual void updateTextDisplay(const GameState& state, const Displays& displays) {}
+
+    static int wrapIndex(int index, int delta, int count);
+    static void printUintSelection(const Displays& displays, const char* title, uint8_t value);
 };
 
 // Intermediate class for common in-game logic and display behavior

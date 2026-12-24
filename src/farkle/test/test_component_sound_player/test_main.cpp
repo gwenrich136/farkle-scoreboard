@@ -14,6 +14,7 @@ void setUp(void) {
     player._dfPlayer.current_volume = 0;
     player._dfPlayer.last_played_file = 0;
     player._dfPlayer.stop_called = false;
+    player._dfPlayer.call_order.clear();
 }
 
 void tearDown(void) {}
@@ -22,6 +23,7 @@ void tearDown(void) {}
 #define SOUND_TEST_MID_VOLUME 24
 #define SOUND_TEST_OVER_MAX_VOLUME 45
 #define SOUND_TEST_ZERO_VOLUME 0
+#define SOUND_TEST_MIN_BOOT_CALLS 3
 
 // Verifies begin() configures UART, applies DEFAULT_SOUND_VOLUME (19), and triggers SFX_STARTUP.
 void test_begin_initializes_serial_and_volume() {
@@ -32,11 +34,15 @@ void test_begin_initializes_serial_and_volume() {
 }
 
 // Verifies setVolume() clamps values to 0-30 and forwards them to DFPlayer,
-// and begin(initialVolume) applies a custom boot volume before SFX_STARTUP.
+// and begin(initialVolume) applies a custom boot volume strictly before SFX_STARTUP plays.
 void test_setVolume_clamps_and_updates_dfplayer() {
     player.begin(SOUND_TEST_CUSTOM_BOOT_VOLUME);
     TEST_ASSERT_EQUAL_UINT8(SOUND_TEST_CUSTOM_BOOT_VOLUME, player._dfPlayer.current_volume);
     TEST_ASSERT_EQUAL_INT(SFX_STARTUP, player._dfPlayer.last_played_file);
+    TEST_ASSERT_EQUAL_INT(SOUND_TEST_MIN_BOOT_CALLS, static_cast<int>(player._dfPlayer.call_order.size()));
+    TEST_ASSERT_EQUAL_STRING("begin", player._dfPlayer.call_order[0].c_str());
+    TEST_ASSERT_EQUAL_STRING("volume", player._dfPlayer.call_order[1].c_str());
+    TEST_ASSERT_EQUAL_STRING("playMp3Folder", player._dfPlayer.call_order[2].c_str());
 
     player.setVolume(SOUND_TEST_MID_VOLUME);
     TEST_ASSERT_EQUAL_UINT8(SOUND_TEST_MID_VOLUME, player._dfPlayer.current_volume);

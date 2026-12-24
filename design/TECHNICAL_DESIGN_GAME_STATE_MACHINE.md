@@ -91,12 +91,17 @@ The following files will be created or modified to implement the Game State Mach
         *   `struct Displays`: Will contain references (`&`) to all display components: `ScoreDisplay& scoreDisplay;`, `LedProgressGrid& grid;`, `FarkleWarningLights& farkleLights;`, `TextDisplayV2& textDisplay;`.
 
 #### New Files - Data Structures
+*   **`src/farkle/include/BrightnessScale.h`**
+    *   **Why:** Provides shared header-only helpers so `ScoreDisplay`, `LedProgressGrid`, and `FarkleWarningLights` enforce identical brightness scaling and clamping semantics without duplicating math.
+    *   **Implementation Details:** `clampBrightnessScale(float)` (`[0.0f, 1.0f]`), `scaleBrightnessByte(uint8_t, float)` (positive outputs clamped `>= 1`, `0.0f` returns `0`), and `scaleIntensity(int, float, int)` (rounded, clamped `[0, maxVal]`).
+
 *   **`src/farkle/include/Settings.h`**
     *   **Why:** Defines global persistent device preferences (`volume`, `brightness`, `animSpeed`) and their conversion helpers separately from per-game state.
     *   **Implementation Details:**
         *   `enum class AnimationSpeed : uint8_t { SLOW = 0, NORMAL = 1, FAST = 2 };`
         *   `struct Settings`: Holds `uint8_t volume = 7;` (`1`–`11`), `uint8_t brightness = 11;` (`1`–`11`), `AnimationSpeed animSpeed = AnimationSpeed::NORMAL;`.
-        *   Helpers: `getDfPlayerVolume()` (`3`–`30` via `(volume * 30 + 5) / 11`), `getBrightnessScale()` (`brightness / 11.0f`), and `getAnimationSpeedMultiplier()` (`0.5f` / `1.0f` / `1.5f`).
+        *   Shared static helpers: `clampRange()`, `clampVolume()`, `clampBrightness()`, `clampAnimSpeed()`, `dfPlayerVolumeFor(level)`, and `brightnessScaleFor(level)`.
+        *   Instance helpers: `getDfPlayerVolume()` (`3`–`30` via `(volume * 30 + 5) / 11`), `getBrightnessScale()` (`brightness / 11.0f`, `[1/11, 1.0f]` within components' `[0.0f, 1.0f]` contract), and `getAnimationSpeedMultiplier()` (`0.5f` / `1.0f` / `1.5f`).
 
 *   **`src/farkle/include/GameState.h`**
     *   **Why:** Defines the core data structures, keeping data separate from logic.
@@ -122,6 +127,7 @@ The following files will be created or modified to implement the Game State Mach
             *   It will provide a concrete, shared implementation of the `display()` method that ensures `ScoreDisplay` (at-risk and current score) and `FarkleWarningLights` are explicitly cleared/OFF.
             *   It will ensure the `COMPETITION_SCORE` segment of the `ScoreDisplay` always shows `state.targetScore` for persistent goal feedback.
             *   It will provide virtual hooks for `updateProgressGrid()` and `updateTextDisplay()`, allowing subclasses to focus solely on their specific UI elements.
+            *   It will provide shared protected static helpers `wrapIndex(int index, int delta, int count)` (for multi-tick wrapping navigation in `StartupPhase` and `SettingsMenuPhase`) and `printUintSelection(const Displays&, const char* title, uint8_t value)`.
         *   `class InGamePhase : public GamePhase` will be an intermediate class.
             *   It will provide a concrete, shared implementation of the `display()` method, which calls multiple virtual hooks (`updateScoreDisplays()`, `updateProgressGrid()`, etc.).
             *   `updateScoreDisplays()` is further decomposed into sub-hooks for the three displays: `updateAtRiskScoreDisplay()`, `updateCurrentPlayerScoreDisplay()`, and `updateCompetitionScoreDisplay()`. The `updateCompetitionScoreDisplay` hook will pass the `finalRoundTriggered` flag to the `ScoreDisplay` to enable blinking during the final round.
@@ -137,7 +143,7 @@ The following files will be created or modified to implement the Game State Mach
         *   It will provide a public templated method for phases to acquire pointers to other phases: `template<typename T> T* getPhase();`.
         *   **Context Methods**:
             *   `void applySettings(const Settings& settings)`: Applies volume (`soundPlayer.setVolume(...)`) and brightness scale (`applyBrightnessScale(...)`) to all affected hardware components (`scoreDisplay`, `grid`, `farkleLights`).
-            *   `void applyBrightnessScale(float scale)`: Pushes a brightness multiplier (`0.0f < scale <= 1.0f`) to `scoreDisplay`, `grid`, and `farkleLights` (used both by `applySettings()` and by `BrightnessSettingsPhase` for live brightness previews).
+            *   `void applyBrightnessScale(float scale)`: Pushes a brightness multiplier (`0.0f <= scale <= 1.0f`) to `scoreDisplay`, `grid`, and `farkleLights` (`0.0f` turns NeoPixels off / sets MAX7219 minimum duty `0`; `Settings::getBrightnessScale()` yields `[1/11, 1.0f]`). Used both by `applySettings()` and by `BrightnessSettingsPhase` for live brightness previews.
             *   `void setTargetScore(int target)`: Coordinated update that syncs `GameState`, `LedProgressGrid`, and `ScoreDisplay`.
             *   `void addPlayer(const std::string& name)`: Coordinated update that adds a player to `GameState` and calls `grid.addPlayer()` to assign a color.
             *   `bool canAddPlayer()`: Helper to query the hardware (`grid.isMaxPlayersReached()`).
