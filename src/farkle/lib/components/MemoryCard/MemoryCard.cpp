@@ -3,6 +3,13 @@
 #include <string.h>
 #include <ArduinoJson.h>
 #include "GameState.h"
+#include "Settings.h"
+
+#define SYS_DIR_PATH "/sys"
+#define SETTINGS_FILE_PATH "/sys/settings.jsn"
+#define SETTINGS_KEY_VOLUME "volume"
+#define SETTINGS_KEY_BRIGHTNESS "brightness"
+#define SETTINGS_KEY_ANIM_SPEED "animSpeed"
 
 MemoryCard::MemoryCard(int csPin) : _csPin(csPin), _activeGameId(0), _currentIndex(-1) {
     for (int i = 0; i < MAX_POOL_PLAYERS; i++) {
@@ -576,4 +583,63 @@ MemoryCard::UndoResult MemoryCard::undoLastTurn() {
     result.success     = true;
     result.playerIndex = targetPlayer;
     return result;
+}
+
+bool MemoryCard::loadSettings(Settings& outSettings) {
+    // Always seed valid defaults so missing, corrupt, or unavailable SD falls back safely.
+    outSettings = Settings();
+
+    if (!SD.exists(SETTINGS_FILE_PATH)) {
+        saveSettings(outSettings);
+        return false;
+    }
+
+    File f = SD.open(SETTINGS_FILE_PATH, FILE_READ);
+    if (!f) {
+        return false;
+    }
+
+    JsonDocument doc;
+    DeserializationError error = deserializeJson(doc, f);
+    f.close();
+
+    if (error || !doc.is<JsonObject>()) {
+        saveSettings(outSettings);
+        return false;
+    }
+
+    if (doc[SETTINGS_KEY_VOLUME].is<int>()) {
+        outSettings.volume = Settings::clampVolume(doc[SETTINGS_KEY_VOLUME].as<int>());
+    }
+    if (doc[SETTINGS_KEY_BRIGHTNESS].is<int>()) {
+        outSettings.brightness = Settings::clampBrightness(doc[SETTINGS_KEY_BRIGHTNESS].as<int>());
+    }
+    if (doc[SETTINGS_KEY_ANIM_SPEED].is<int>()) {
+        outSettings.animSpeed = Settings::clampAnimSpeed(doc[SETTINGS_KEY_ANIM_SPEED].as<int>());
+    }
+
+    return true;
+}
+
+bool MemoryCard::saveSettings(const Settings& settings) {
+    if (!SD.exists(SYS_DIR_PATH)) {
+        SD.mkdir(SYS_DIR_PATH);
+    }
+
+    SD.remove(SETTINGS_FILE_PATH);
+    File f = SD.open(SETTINGS_FILE_PATH, FILE_WRITE);
+    if (!f) {
+        return false;
+    }
+
+    JsonDocument doc;
+    doc[SETTINGS_KEY_VOLUME] = Settings::clampVolume(settings.volume);
+    doc[SETTINGS_KEY_BRIGHTNESS] = Settings::clampBrightness(settings.brightness);
+    doc[SETTINGS_KEY_ANIM_SPEED] = static_cast<uint8_t>(Settings::clampAnimSpeed(static_cast<int>(settings.animSpeed)));
+
+    size_t bytesWritten = serializeJson(doc, f);
+    f.flush();
+    f.close();
+
+    return bytesWritten > 0;
 }

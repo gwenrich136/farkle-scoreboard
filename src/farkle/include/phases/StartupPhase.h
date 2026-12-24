@@ -5,7 +5,8 @@
 
 enum class StartupOption {
     RESUME_GAME,
-    NEW_GAME
+    NEW_GAME,
+    SETTINGS
 };
 
 class StartupPhase : public PreGamePhase {
@@ -15,6 +16,7 @@ public:
     virtual GamePhase* update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) override;
 
 protected:
+    virtual void updateProgressGrid(const GameState& state, const Displays& displays) override;
     virtual void updateTextDisplay(const GameState& state, const Displays& displays) override;
 
 private:

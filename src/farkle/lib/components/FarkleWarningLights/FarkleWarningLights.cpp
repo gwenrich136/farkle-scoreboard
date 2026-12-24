@@ -1,12 +1,37 @@
 #include "FarkleWarningLights.h"
 #include "NeoPixelShow.h"
+#include <cmath>
 
 #define NUM_LEDS 8
+#define STANDARD_BRIGHTNESS 128
+#define PAIN_BRIGHTNESS 255
+#define MIN_NONZERO_BRIGHTNESS 1
+#define MAX_BRIGHTNESS 255
+#define BRIGHTNESS_SCALE_MIN 0.0f
+#define BRIGHTNESS_SCALE_MAX 1.0f
 
 FarkleWarningLights::FarkleWarningLights(int pin)
-  : _pixels(NUM_LEDS, pin, NEO_GRB + NEO_KHZ800)
+  : _pixels(NUM_LEDS, pin, NEO_GRB + NEO_KHZ800),
+    _brightnessScale(BRIGHTNESS_SCALE_MAX)
 {
     _lastState.isDirty = true;
+}
+
+void FarkleWarningLights::setBrightnessScale(float scale) {
+    if (scale < BRIGHTNESS_SCALE_MIN) scale = BRIGHTNESS_SCALE_MIN;
+    if (scale > BRIGHTNESS_SCALE_MAX) scale = BRIGHTNESS_SCALE_MAX;
+    _brightnessScale = scale;
+    _lastState.isDirty = true;
+}
+
+uint8_t FarkleWarningLights::getScaledBrightness(uint8_t baseBrightness) const {
+    if (baseBrightness == 0 || _brightnessScale <= BRIGHTNESS_SCALE_MIN) {
+        return 0;
+    }
+    int scaled = static_cast<int>(roundf(baseBrightness * _brightnessScale));
+    if (scaled < MIN_NONZERO_BRIGHTNESS) return MIN_NONZERO_BRIGHTNESS;
+    if (scaled > MAX_BRIGHTNESS) return MAX_BRIGHTNESS;
+    return static_cast<uint8_t>(scaled);
 }
 
 void FarkleWarningLights::begin() {
@@ -53,8 +78,8 @@ void FarkleWarningLights::update(const int* farkleCounts, int playerCount, int b
 
         uint32_t color = 0;
 
-        // Brightness for all active LEDs is now 50% (128)
-        uint8_t brightness = 128;
+        // Brightness for all active LEDs is 50% (128), scaled by global brightness setting.
+        uint8_t brightness = getScaledBrightness(STANDARD_BRIGHTNESS);
 
         if (isActive) {
             // Active Player (Blinking Turn Indicator)
@@ -126,8 +151,9 @@ void FarkleWarningLights::alternate(int currentPlayerIndex, int playerCount) {
         hue = map(time, 900, 1000, 10922, 0);
     }
 
-    // Use Full brightness (255) for the "Pain" animation
-    uint32_t color = _pixels.ColorHSV(hue, 255, 255);
+    // Use Full brightness (255) for the "Pain" animation, scaled by global brightness setting.
+    uint8_t brightness = getScaledBrightness(PAIN_BRIGHTNESS);
+    uint32_t color = _pixels.ColorHSV(hue, 255, brightness);
 
     // Light up current player
     PlayerRows rows = PlayerLayout::getMapping(playerCount, currentPlayerIndex);

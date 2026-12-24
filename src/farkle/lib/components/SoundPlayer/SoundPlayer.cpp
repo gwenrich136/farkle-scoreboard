@@ -7,18 +7,25 @@
 SoundPlayer::SoundPlayer() : _activeSustainingEffect(SFX_NONE) {
 }
 
-void SoundPlayer::begin() {
+void SoundPlayer::begin(uint8_t initialVolume) {
     Serial1.begin(9600);
     // Add brief delay for DFPlayer to initialize after power-on
     delay(200);
 
     if (_dfPlayer.begin(Serial1, DFPLAYER_USE_ACK)) {
-        _dfPlayer.volume(20); // Hardcoded level per spec
+        setVolume(initialVolume);
 
         // Play startup chime after successful initialization
         delay(1000); // Give the reader a second to finish mounting the card
         play(SFX_STARTUP);
     }
+}
+
+void SoundPlayer::setVolume(uint8_t volume) {
+    if (volume > SOUND_VOLUME_MAX) {
+        volume = SOUND_VOLUME_MAX;
+    }
+    _dfPlayer.volume(volume);
 }
 
 void SoundPlayer::play(SoundEffect sfx) {

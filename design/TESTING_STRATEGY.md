@@ -151,9 +151,9 @@ We will structure our tests into three tiers based on scope and complexity. This
 *   **`test_StartupPhase.cpp`**
     *   **`test_StartupPhase_NewGameSound`**: Verifies that the new game sound plays when a new game is selected.
     *   **`test_StartupPhase_ResumeGameSound`**: Verifies that the resume game sound plays when resuming an archived game.
-    *   **`test_StartupPhase_SettingsOption_Navigation`** *(Planned)*: Verifies that `"Settings"` is present in the startup menu (both with and without an active game) and pressing `SELECT` transitions to `SettingsMenuPhase`.
+    *   **`test_StartupPhase_SettingsOption_Navigation`**: Verifies that `"Settings"` is present in the startup menu (both with and without an active game) and pressing `SELECT` transitions to `SettingsMenuPhase`.
 
-*   **`test_SettingsPhases.cpp`** *(Planned)*
+*   **`test_SettingsPhases.cpp`**
     *   **`test_SettingsMenuPhase_Navigation_AndExit`**: Verifies scrolling through `"Volume"`, `"Brightness"`, `"Anim Speed"`, and `"Back"`, transitions to each dedicated editor phase, cursor preservation on return, and confirms both `"Back"` (`SELECT`) and `CLEAR` reset cursor and return to `StartupPhase`.
     *   **`test_VolumeSettingsPhase_Clamping_Preview_AndSave`**: Verifies volume clamps to `1–11`, plays `SFX_BANKING` at the scaled DFPlayer volume on each step, saves to `MemoryCard::saveSettings()`, stops audio, and returns to `SettingsMenuPhase` on `SELECT`.
     *   **`test_VolumeSettingsPhase_CancelReverts`**: Verifies pressing `CLEAR` in `VolumeSettingsPhase` discards the pending change, reverts `SoundPlayer` volume to the saved value, stops `SFX_BANKING`, skips `saveSettings()`, and returns to `SettingsMenuPhase`.
@@ -263,7 +263,7 @@ pio test -e component_tests
 *   **`test_ScoreDisplay_Performance`**: Benchmarks the execution time of repeated display updates to ensure high-speed SPI transactions perform adequately in critical loops.
 *   **`test_ScoreDisplay_Security_InvalidType`**: Verifies that passing an invalid `DisplayType` enum value does not crash the system and is gracefully rejected.
 *   **`test_ScoreDisplay_Security_NegativeOverflow`**: Verifies that deeply negative numbers (e.g., -12345, which would require 6 digits including the sign) are clamped to `-9999` to prevent out-of-bounds memory writes when formatting the display segments.
-*   **`test_ScoreDisplay_BrightnessScale`** *(Planned)*: Verifies `setBrightnessScale()` scales normal (`8`) and blink (`2`/`12`) intensities within `0–15` and invalidates cached intensity so the next `print_number()` updates hardware.
+*   **`test_ScoreDisplay_BrightnessScale`**: Verifies `setBrightnessScale()` scales normal (`8`) and blink (`2`/`12`) intensities within `0–15` and invalidates cached intensity so the next `print_number()` updates hardware.
 
 ### 6.6 Example Test Cases: `TextDisplayV2`
 *   **`test_begin`**: Verifies that the display initialization sequence correctly configures the Adafruit ST7789 library (init, setRotation, fillScreen).
@@ -288,25 +288,25 @@ pio test -e component_tests
 *   **`test_LedProgressGrid_MaxScore_Shrinking`**: Verifies that the grid bounds can shrink back to the target score if a leading player farkles or a turn ends without banking.
 *   **`test_LedProgressGrid_SerpentinePixelIndex`**: Verifies the 8×10 grid dimensions (`GRID_ROWS = 8`, `GRID_COLS = 10`, `GRID_NUM_PIXELS = 80`) and serpentine pixel index mapping on even (Right-to-Left) and odd (Left-to-Right) rows matching `LedGrid_StatusStrip.kicad_sch` (`(0,9) -> 0`, `(0,0) -> 9`, `(1,0) -> 10`, `(1,9) -> 19`, `(7,9) -> 79`).
 *   **`test_LedProgressGrid_TenColumnProgressFill`**: Verifies 10-column progress fill and 4th-degree polynomial partial-pixel brightness math at 500, 1,000, 1,500, and 10,000 points across all 80 addressable pixels (including Row 7 Col 9 = index 79).
-*   **`test_LedProgressGrid_BrightnessScale_AndPreview`** *(Planned)*: Verifies `setBrightnessScale()` scales pixel brightness proportionally (clamped `>= 1` for non-zero pixels) and `displayBrightnessPreview()` fills all 80 pixels across 8 distinct saturated row hues.
+*   **`test_LedProgressGrid_BrightnessScale_AndPreview`**: Verifies `setBrightnessScale()` scales pixel brightness proportionally (clamped `>= 1` for non-zero pixels) and `displayBrightnessPreview()` fills all 80 pixels across 8 distinct saturated row hues.
 
 ### 6.9 Example Test Cases: `FarkleWarningLights`
 *   **`test_Update_SetsCorrectColorsAndBrightness`**: Verifies that the component correctly sets NeoPixel colors and brightness based on player status (Active/Idle) and farkle count (0: White/Off, 1: Yellow, 2+: Red).
-*   **`test_FarkleWarningLights_BrightnessScale`** *(Planned)*: Verifies `setBrightnessScale()` scales both standard (`128`) and alternate/pain (`255`) NeoPixel brightness values and invalidates the cache.
+*   **`test_FarkleWarningLights_BrightnessScale`**: Verifies `setBrightnessScale()` scales both standard (`128`) and alternate/pain (`255`) NeoPixel brightness values and invalidates the cache.
 
 ### 6.10 Example Test Cases: `SoundPlayer`
 *   **`test_begin_initializes_serial_and_volume`**: Verifies that the component configures UART and sets default volume, triggering the startup boot chime (index 100).
 *   **`test_begin_disables_ack_to_prevent_deadlock`**: Verifies that `begin()` initializes `DFRobotDFPlayerMini` with `isACK = false` (while keeping `doReset = true`), preventing the `sendStack()` infinite loop on missed ACKs (Issue #179).
-*   **`test_setVolume_clamps_and_updates_dfplayer`** *(Planned)*: Verifies `setVolume()` clamps values to `0–30` and forwards them to `_dfPlayer.volume()`, and `begin(initialVolume)` applies custom boot volume before `SFX_STARTUP`.
+*   **`test_setVolume_clamps_and_updates_dfplayer`**: Verifies `setVolume()` clamps values to `0–30` and forwards them to `_dfPlayer.volume()`, and `begin(initialVolume)` applies custom boot volume before `SFX_STARTUP`.
 *   **`test_play_maps_enum_directly_to_file`**: Verifies that playing a game sound maps directly to the corresponding file on the SD card (no offsets).
 *   **`test_play_system_sound_maps_directly`**: Verifies that playing a system sound (index 100+) maps directly to the corresponding file on the SD card.
 *   **`test_stop_stops_active_sustaining_effect`**: Verifies that stop logic appropriately halts the currently playing sustaining track.
 *   **`test_stop_ignores_one_shots`**: Verifies that stop logic does not interfere with one-shot sound effects (like score clicks).
 
 ### 6.11 Example Test Cases: `MemoryCard` (Settings Persistence)
-*   **`test_MemoryCard_LoadSettings_MissingCreatesDefaults`** *(Planned)*: Verifies missing `/sys/settings.jsn` falls back to defaults (`volume=7`, `brightness=11`, `animSpeed=NORMAL`) and auto-creates the file.
-*   **`test_MemoryCard_SaveAndLoadSettings_RoundTrip`** *(Planned)*: Verifies saved settings persist and reload accurately from `/sys/settings.jsn`.
-*   **`test_MemoryCard_LoadSettings_CorruptOrOutOfRange`** *(Planned)*: Verifies malformed JSON falls back to defaults and out-of-range fields clamp safely to `1–11` / `0–2`.
+*   **`test_MemoryCard_LoadSettings_MissingCreatesDefaults`**: Verifies missing `/sys/settings.jsn` falls back to defaults (`volume=7`, `brightness=11`, `animSpeed=NORMAL`) and auto-creates the file.
+*   **`test_MemoryCard_SaveAndLoadSettings_RoundTrip`**: Verifies saved settings persist and reload accurately from `/sys/settings.jsn`.
+*   **`test_MemoryCard_LoadSettings_CorruptOrOutOfRange`**: Verifies malformed JSON falls back to defaults and out-of-range fields clamp safely to `1–11` / `0–2`.
 
 
 ## 7. 3-Bit Bus Input & Parallel Architecture (v2.1)

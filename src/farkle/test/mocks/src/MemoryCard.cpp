@@ -132,6 +132,23 @@ void MemoryCard::clearActiveGame() {
     mock_clearActiveGame_called = true;
 }
 
+bool MemoryCard::loadSettings(Settings& outSettings) {
+    mock_loadSettings_called = true;
+    if (mock_loadSettings_result) {
+        outSettings = mock_loadSettings_value;
+    } else {
+        outSettings = Settings();
+    }
+    return mock_loadSettings_result;
+}
+
+bool MemoryCard::saveSettings(const Settings& settings) {
+    mock_saveSettings_called = true;
+    mock_saveSettings_call_count++;
+    mock_saved_settings = settings;
+    return mock_saveSettings_result;
+}
+
 void MemoryCard::setupGameFromHardcodedPartialGame(GameState& state) {
     state.targetScore = 10000;
 

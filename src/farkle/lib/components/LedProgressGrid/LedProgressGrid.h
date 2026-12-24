@@ -22,6 +22,7 @@
  * - Map logical (row, col) coordinates to physical serpentine pixel indices (0..79).
  * - Render banked and blinking at-risk scores across 10 columns with perceptual gamma correction.
  * - Dynamically scale the display ceiling to max(targetScore, highestPotentialScore).
+ * - Scale grid brightness and render a saturated 8-row brightness preview.
  * - Cache rendered state to skip redundant NeoPixel bus updates.
  */
 class LedProgressGrid {
@@ -29,7 +30,8 @@ public:
   enum class DisplayMode {
     NONE,
     IN_GAME,
-    PRE_GAME
+    PRE_GAME,
+    BRIGHTNESS_PREVIEW
   };
 
   struct State {
@@ -71,6 +73,8 @@ public:
   bool isMaxPlayersReached();
   void reset();
   void clear();
+  void setBrightnessScale(float scale);
+  void displayBrightnessPreview();
   void update(const int* scores, int playerCount, int currentPlayerIndex, int blinkingScore);
   void displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue);
   int getMaxScore() const { return _maxScore; }
@@ -84,11 +88,13 @@ private:
   int _maxScore;
   int _targetScore;
   bool _isBlinkOn;
+  float _brightnessScale;
 
   State _lastState;
 
   void illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness = 255);
   int getRemainderBrightness(float remainder, int fullBrightness);
+  uint8_t getScaledBrightness(uint8_t baseBrightness) const;
 
   bool shouldRefresh(const State& newState);
   void renderPlayerRows(PlayerRows rows, uint16_t hue, float ratio, uint8_t brightness);

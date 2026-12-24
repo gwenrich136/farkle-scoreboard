@@ -18,3 +18,9 @@ void ScoreDisplay::clear(DisplayType type) {
     cleared_displays[type] = true;
     captured_numbers[type] = 0; // Or some indicator
 }
+
+void ScoreDisplay::setBrightnessScale(float scale) {
+    captured_brightnessScale = scale;
+    setBrightnessScale_called = true;
+    setBrightnessScale_callCount++;
+}

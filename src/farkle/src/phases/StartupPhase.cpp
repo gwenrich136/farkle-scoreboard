@@ -12,6 +12,7 @@ void StartupPhase::populateOptions(Game& game) {
         _options.push_back(StartupOption::RESUME_GAME);
     }
     _options.push_back(StartupOption::NEW_GAME);
+    _options.push_back(StartupOption::SETTINGS);
 }
 
 StartupOption StartupPhase::getSelectedOption() const {
@@ -55,6 +56,8 @@ GamePhase* StartupPhase::update(Game& game, GameState& state, GameInput input, u
         switch (getSelectedOption()) {
             case StartupOption::RESUME_GAME:
                 return launchResumeGame(game, state);
+            case StartupOption::SETTINGS:
+                return game.getPhase<SettingsMenuPhase>();
             case StartupOption::NEW_GAME:
             default:
                 return launchStartNewGame(game, state);
@@ -64,10 +67,17 @@ GamePhase* StartupPhase::update(Game& game, GameState& state, GameInput input, u
     return this;
 }
 
+void StartupPhase::updateProgressGrid(const GameState& state, const Displays& displays) {
+    displays.grid.clear();
+}
+
 void StartupPhase::updateTextDisplay(const GameState& state, const Displays& displays) {
     switch (getSelectedOption()) {
         case StartupOption::RESUME_GAME:
             displays.textDisplay.printSelectionScreen("Farkle!", "Resume Game");
+            break;
+        case StartupOption::SETTINGS:
+            displays.textDisplay.printSelectionScreen("Farkle!", "Settings");
             break;
         case StartupOption::NEW_GAME:
         default:

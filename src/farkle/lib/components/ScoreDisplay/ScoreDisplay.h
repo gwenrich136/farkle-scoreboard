@@ -14,6 +14,7 @@
  * - Format and render integers on the 5-digit displays with right-alignment.
  * - Handle score overflow by capping values at 99,999.
  * - Implement non-blocking blinking effects by toggling intensity.
+ * - Scale default and blink intensities according to the global brightness setting.
  * - Maintain an internal cache (State) of the last rendered values to skip redundant updates.
  */
 
@@ -34,6 +35,7 @@ public:
   void addDisplay(DisplayType type, int deviceIndex);
   void print_number(int number, DisplayType type, bool blink = false);
   void clear(DisplayType type);
+  void setBrightnessScale(float scale);
 
   struct State {
     int number = -1;
@@ -54,9 +56,11 @@ private:
   int _csPin;
   int _deviceMap[NUM_DISPLAY_TYPES]; // Map DisplayType to deviceIndex
   State _states[NUM_DISPLAY_TYPES];
+  float _brightnessScale;
 
   bool isValidType(DisplayType type);
   void setState(DisplayType type, int number, bool blink, bool isCleared, int lastIntensity);
+  int getScaledIntensity(int baseIntensity) const;
 
   // Direct SPI control for MAX7219
   void max7219_write(int deviceIndex, uint8_t reg, uint8_t data);

@@ -269,6 +269,103 @@ void test_MemoryCard_FinalizeGame_UnifiedFormat() {
     TEST_ASSERT_EQUAL_HEX32(rec1, readRec);
 }
 
+#define TEST_SETTINGS_PATH "/sys/settings.jsn"
+#define TEST_SETTINGS_CUSTOM_VOLUME 9
+#define TEST_SETTINGS_CUSTOM_BRIGHTNESS 4
+#define TEST_SETTINGS_OVERWRITE_VOLUME 3
+#define TEST_SETTINGS_OVERWRITE_BRIGHTNESS 8
+
+// Verifies missing /sys/settings.jsn falls back to defaults (volume=7, brightness=11, animSpeed=NORMAL)
+// and auto-creates /sys/settings.jsn on writable SD storage.
+void test_MemoryCard_LoadSettings_MissingCreatesDefaults() {
+    TEST_ASSERT_FALSE(SD.exists(TEST_SETTINGS_PATH));
+
+    Settings loaded;
+    loaded.volume = TEST_SETTINGS_CUSTOM_VOLUME;
+    loaded.brightness = TEST_SETTINGS_CUSTOM_BRIGHTNESS;
+    loaded.animSpeed = AnimationSpeed::FAST;
+
+    TEST_ASSERT_FALSE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, loaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_DEFAULT, loaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::NORMAL), static_cast<int>(loaded.animSpeed));
+    TEST_ASSERT_TRUE(SD.exists(TEST_SETTINGS_PATH));
+
+    File f = SD.open(TEST_SETTINGS_PATH, FILE_READ);
+    JsonDocument doc;
+    TEST_ASSERT_FALSE(deserializeJson(doc, f));
+    f.close();
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, doc["volume"].as<uint8_t>());
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_DEFAULT, doc["brightness"].as<uint8_t>());
+    TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(AnimationSpeed::NORMAL), doc["animSpeed"].as<uint8_t>());
+}
+
+// Verifies saved settings persist, truncate/overwrite prior files, and reload accurately from /sys/settings.jsn.
+void test_MemoryCard_SaveAndLoadSettings_RoundTrip() {
+    Settings toSave;
+    toSave.volume = TEST_SETTINGS_CUSTOM_VOLUME;
+    toSave.brightness = TEST_SETTINGS_CUSTOM_BRIGHTNESS;
+    toSave.animSpeed = AnimationSpeed::FAST;
+
+    TEST_ASSERT_TRUE(card.saveSettings(toSave));
+
+    Settings reloaded;
+    TEST_ASSERT_TRUE(card.loadSettings(reloaded));
+    TEST_ASSERT_EQUAL_UINT8(TEST_SETTINGS_CUSTOM_VOLUME, reloaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(TEST_SETTINGS_CUSTOM_BRIGHTNESS, reloaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::FAST), static_cast<int>(reloaded.animSpeed));
+
+    // Overwrite with smaller/different values to verify clean replacement (no JSON append corruption)
+    toSave.volume = TEST_SETTINGS_OVERWRITE_VOLUME;
+    toSave.brightness = TEST_SETTINGS_OVERWRITE_BRIGHTNESS;
+    toSave.animSpeed = AnimationSpeed::SLOW;
+    TEST_ASSERT_TRUE(card.saveSettings(toSave));
+
+    TEST_ASSERT_TRUE(card.loadSettings(reloaded));
+    TEST_ASSERT_EQUAL_UINT8(TEST_SETTINGS_OVERWRITE_VOLUME, reloaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(TEST_SETTINGS_OVERWRITE_BRIGHTNESS, reloaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::SLOW), static_cast<int>(reloaded.animSpeed));
+}
+
+// Verifies malformed JSON falls back to defaults and rewrites valid defaults,
+// and out-of-range numeric fields clamp safely to volume/brightness 1-11 and animSpeed 0-2.
+void test_MemoryCard_LoadSettings_CorruptOrOutOfRange() {
+    SD.mkdir("/sys");
+
+    // Case 1: Malformed JSON -> defaults restored
+    File corruptFile = SD.open(TEST_SETTINGS_PATH, FILE_WRITE);
+    corruptFile.print("{not valid json");
+    corruptFile.close();
+
+    Settings loaded;
+    TEST_ASSERT_FALSE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_DEFAULT, loaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_DEFAULT, loaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::NORMAL), static_cast<int>(loaded.animSpeed));
+
+    // Case 2: Out-of-range high values -> clamped to max
+    SD.remove(TEST_SETTINGS_PATH);
+    File highFile = SD.open(TEST_SETTINGS_PATH, FILE_WRITE);
+    highFile.print("{\"volume\":99,\"brightness\":42,\"animSpeed\":7}");
+    highFile.close();
+
+    TEST_ASSERT_TRUE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_MAX, loaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_MAX, loaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::FAST), static_cast<int>(loaded.animSpeed));
+
+    // Case 3: Out-of-range low values -> clamped to min
+    SD.remove(TEST_SETTINGS_PATH);
+    File lowFile = SD.open(TEST_SETTINGS_PATH, FILE_WRITE);
+    lowFile.print("{\"volume\":0,\"brightness\":-5,\"animSpeed\":-2}");
+    lowFile.close();
+
+    TEST_ASSERT_TRUE(card.loadSettings(loaded));
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_VOLUME_MIN, loaded.volume);
+    TEST_ASSERT_EQUAL_UINT8(SETTINGS_BRIGHTNESS_MIN, loaded.brightness);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::SLOW), static_cast<int>(loaded.animSpeed));
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_MemoryCard_AutoPopulatesMissingFile);
@@ -280,5 +377,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_MemoryCard_ClearActiveGame);
     RUN_TEST(test_MemoryCard_WriteMetadata_SetsCompletedFalse);
     RUN_TEST(test_MemoryCard_FinalizeGame_UnifiedFormat);
+    RUN_TEST(test_MemoryCard_LoadSettings_MissingCreatesDefaults);
+    RUN_TEST(test_MemoryCard_SaveAndLoadSettings_RoundTrip);
+    RUN_TEST(test_MemoryCard_LoadSettings_CorruptOrOutOfRange);
     return UNITY_END();
 }

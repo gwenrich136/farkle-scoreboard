@@ -16,7 +16,8 @@ void FarklingPhase::onEnter(Game& game, GameState& state) {
 GamePhase* FarklingPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     // 1. Perform Animation
     if (state.atRiskScore > 0) {
-        scoreMoveAccumulator += (FARKLE_DRAIN_SPEED * deltaTime);
+        float speed = FARKLE_DRAIN_SPEED * state.settings.getAnimationSpeedMultiplier();
+        scoreMoveAccumulator += (speed * deltaTime);
         int pointsToDrain = (int)scoreMoveAccumulator;
 
         if (pointsToDrain > 0) {

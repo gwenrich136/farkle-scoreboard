@@ -16,6 +16,7 @@ enum class PlayerState {
 };
 
 struct GameState; // Forward declaration
+struct Settings;  // Forward declaration
 
 struct PlayerRecord {
     char name[13];
@@ -63,6 +64,10 @@ public:
     bool loadGameMetadata(GameState& state);
     bool replayGameJournal(GameState& state);
     void clearActiveGame();
+
+    // Global Settings Persistence
+    bool loadSettings(Settings& outSettings);
+    bool saveSettings(const Settings& settings);
 
     struct UndoResult {
         bool success;        // false if journal is empty (nothing to undo)

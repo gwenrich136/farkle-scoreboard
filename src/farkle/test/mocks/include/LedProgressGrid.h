@@ -16,7 +16,11 @@ public:
     bool was_cleared;
     bool was_reset;
     int captured_targetScore;
-
+    float captured_brightnessScale;
+    bool setBrightnessScale_called;
+    bool brightnessPreview_called;
+    int brightnessPreview_callCount;
+    bool is_showing_brightness_preview;
 
     LedProgressGrid(uint8_t pin);
     void begin();
@@ -25,6 +29,8 @@ public:
     bool isMaxPlayersReached();
     void reset();
     void clear();
+    void setBrightnessScale(float scale);
+    void displayBrightnessPreview();
     void update(const int* scores, int playerCount, int currentPlayerIndex, int blinkingScore);
     void displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue);
 };

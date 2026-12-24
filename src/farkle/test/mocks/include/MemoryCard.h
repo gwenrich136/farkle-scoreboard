@@ -9,6 +9,7 @@
 #define MAX_POOL_PLAYERS 50
 
 struct GameState;
+#include "Settings.h"
 
 struct TurnRecord {
     static uint32_t pack(int score, uint8_t playerIndex, uint8_t farkleCount, bool finalRound, bool penalty) {
@@ -51,6 +52,10 @@ public:
     bool replayGameJournal(GameState& state);
     void clearActiveGame();
 
+    // Global Settings Persistence
+    bool loadSettings(Settings& outSettings);
+    bool saveSettings(const Settings& settings);
+
     struct UndoResult {
         bool success;
         uint8_t playerIndex;
@@ -89,6 +94,15 @@ public:
     bool mock_undoLastTurn_called = false;
     int mock_undoLastTurn_call_count = 0;
     UndoResult mock_undoLastTurn_result = {false, 0, 0, 0};
+
+    // Mock Verification API (Settings)
+    bool mock_loadSettings_called = false;
+    bool mock_loadSettings_result = true;
+    Settings mock_loadSettings_value;
+    bool mock_saveSettings_called = false;
+    int mock_saveSettings_call_count = 0;
+    bool mock_saveSettings_result = true;
+    Settings mock_saved_settings;
 
 private:
     int _csPin;

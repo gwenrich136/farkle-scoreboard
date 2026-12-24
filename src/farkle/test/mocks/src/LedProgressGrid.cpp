@@ -1,6 +1,15 @@
 #include "LedProgressGrid.h"
 
-LedProgressGrid::LedProgressGrid(uint8_t pin) : player_count(0), was_cleared(false), was_reset(false) {
+LedProgressGrid::LedProgressGrid(uint8_t pin)
+  : player_count(0),
+    was_cleared(false),
+    was_reset(false),
+    captured_targetScore(0),
+    captured_brightnessScale(1.0f),
+    setBrightnessScale_called(false),
+    brightnessPreview_called(false),
+    brightnessPreview_callCount(0),
+    is_showing_brightness_preview(false) {
     // Constructor can be empty for the mock
 }
 
@@ -30,9 +39,22 @@ void LedProgressGrid::reset() {
 
 void LedProgressGrid::clear() {
     was_cleared = true;
+    is_showing_brightness_preview = false;
+}
+
+void LedProgressGrid::setBrightnessScale(float scale) {
+    captured_brightnessScale = scale;
+    setBrightnessScale_called = true;
+}
+
+void LedProgressGrid::displayBrightnessPreview() {
+    brightnessPreview_called = true;
+    brightnessPreview_callCount++;
+    is_showing_brightness_preview = true;
 }
 
 void LedProgressGrid::update(const int* scores, int playerCount, int currentPlayerIndex, int blinkingScore) {
+    is_showing_brightness_preview = false;
     captured_scores.clear();
     for (int i = 0; i < playerCount; ++i) {
         captured_scores.push_back(scores[i]);
@@ -42,5 +64,5 @@ void LedProgressGrid::update(const int* scores, int playerCount, int currentPlay
 }
 
 void LedProgressGrid::displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue) {
-    // Mock implementation for pregame
+    is_showing_brightness_preview = false;
 }

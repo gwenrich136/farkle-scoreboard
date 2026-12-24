@@ -18,11 +18,34 @@ void setUp(void) {
 
 void tearDown(void) {}
 
+#define SOUND_TEST_CUSTOM_BOOT_VOLUME 12
+#define SOUND_TEST_MID_VOLUME 24
+#define SOUND_TEST_OVER_MAX_VOLUME 45
+#define SOUND_TEST_ZERO_VOLUME 0
+
+// Verifies begin() configures UART, applies DEFAULT_SOUND_VOLUME (19), and triggers SFX_STARTUP.
 void test_begin_initializes_serial_and_volume() {
     player.begin();
     TEST_ASSERT_TRUE(player._dfPlayer.begin_called);
-    TEST_ASSERT_EQUAL_UINT8(20, player._dfPlayer.current_volume);
-    TEST_ASSERT_EQUAL_INT(100, player._dfPlayer.last_played_file);
+    TEST_ASSERT_EQUAL_UINT8(DEFAULT_SOUND_VOLUME, player._dfPlayer.current_volume);
+    TEST_ASSERT_EQUAL_INT(SFX_STARTUP, player._dfPlayer.last_played_file);
+}
+
+// Verifies setVolume() clamps values to 0-30 and forwards them to DFPlayer,
+// and begin(initialVolume) applies a custom boot volume before SFX_STARTUP.
+void test_setVolume_clamps_and_updates_dfplayer() {
+    player.begin(SOUND_TEST_CUSTOM_BOOT_VOLUME);
+    TEST_ASSERT_EQUAL_UINT8(SOUND_TEST_CUSTOM_BOOT_VOLUME, player._dfPlayer.current_volume);
+    TEST_ASSERT_EQUAL_INT(SFX_STARTUP, player._dfPlayer.last_played_file);
+
+    player.setVolume(SOUND_TEST_MID_VOLUME);
+    TEST_ASSERT_EQUAL_UINT8(SOUND_TEST_MID_VOLUME, player._dfPlayer.current_volume);
+
+    player.setVolume(SOUND_TEST_OVER_MAX_VOLUME);
+    TEST_ASSERT_EQUAL_UINT8(SOUND_VOLUME_MAX, player._dfPlayer.current_volume);
+
+    player.setVolume(SOUND_TEST_ZERO_VOLUME);
+    TEST_ASSERT_EQUAL_UINT8(SOUND_VOLUME_MIN, player._dfPlayer.current_volume);
 }
 
 // Edge case (Issue #179): DFRobotDFPlayerMini deadlocks in sendStack() when ACK mode is enabled
@@ -66,6 +89,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_begin_initializes_serial_and_volume);
     RUN_TEST(test_begin_disables_ack_to_prevent_deadlock);
+    RUN_TEST(test_setVolume_clamps_and_updates_dfplayer);
     RUN_TEST(test_play_maps_enum_directly_to_file);
     RUN_TEST(test_play_system_sound_maps_directly);
     RUN_TEST(test_stop_stops_active_sustaining_effect);

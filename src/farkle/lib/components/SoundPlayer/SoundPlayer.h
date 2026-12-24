@@ -16,6 +16,9 @@
 #include <DFRobotDFPlayerMini.h>
 
 #define SFX_VICTORY_COUNT 3
+#define SOUND_VOLUME_MIN 0
+#define SOUND_VOLUME_MAX 30
+#define DEFAULT_SOUND_VOLUME 19 // Matches Settings default volume 7/11: (7 * 30 + 5) / 11
 
 enum SoundEffect {
     SFX_NONE = 0,            // Sentinel — no file, no playback
@@ -40,7 +43,8 @@ class SoundPlayer {
 public:
     SoundPlayer();
 
-    void begin();
+    void begin(uint8_t initialVolume = DEFAULT_SOUND_VOLUME);
+    void setVolume(uint8_t volume);
     void play(SoundEffect sfx);
     void playRandomVictory();
     void stop();

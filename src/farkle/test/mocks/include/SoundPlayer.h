@@ -1,7 +1,12 @@
 #ifndef MOCK_SOUND_PLAYER_H
 #define MOCK_SOUND_PLAYER_H
 
+#include <cstdint>
+
 #define SFX_VICTORY_COUNT 3
+#define SOUND_VOLUME_MIN 0
+#define SOUND_VOLUME_MAX 30
+#define DEFAULT_SOUND_VOLUME 19
 
 enum SoundEffect {
     SFX_NONE = 0,            // Sentinel — no file, no playback
@@ -26,7 +31,19 @@ class SoundPlayer {
 public:
     SoundPlayer() : _activeSustainingEffect(SFX_NONE) {}
 
-    void begin() { begin_called = true; }
+    void begin(uint8_t initialVolume = DEFAULT_SOUND_VOLUME) {
+        begin_called = true;
+        captured_initialVolume = initialVolume;
+        setVolume(initialVolume);
+    }
+
+    void setVolume(uint8_t volume) {
+        if (volume > SOUND_VOLUME_MAX) {
+            volume = SOUND_VOLUME_MAX;
+        }
+        set_volume_called = true;
+        captured_volume = volume;
+    }
 
     void play(SoundEffect sfx) {
         last_played_effect = sfx;
@@ -51,6 +68,9 @@ public:
 
     // Mock tracking
     bool begin_called = false;
+    uint8_t captured_initialVolume = 0;
+    bool set_volume_called = false;
+    uint8_t captured_volume = 0;
     bool play_called = false;
     SoundEffect last_played_effect = SFX_NONE;
     bool stop_called = false;
