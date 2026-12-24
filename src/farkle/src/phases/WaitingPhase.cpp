@@ -17,6 +17,18 @@ void WaitingPhase::_applyUndo(Game& game, GameState& state) {
     state.updatePlayerScore(undoResult.playerIndex, undoResult.previousScore);
     state.players[undoResult.playerIndex].farkle_count = undoResult.previousFarkleCount;
     state.atRiskScore = 0;
+
+    // Recompute finalRoundTriggered from remaining scores so undoing the turn
+    // that crossed targetScore clears the final-round indicator, while undoing
+    // a later turn during the final round keeps it active.
+    state.finalRoundTriggered = false;
+    for (const auto& player : state.players) {
+        if (player.score >= state.targetScore) {
+            state.finalRoundTriggered = true;
+            break;
+        }
+    }
+
     // Re-rank and reset competitor display, same as a normal turn transition
     _recomputeLeaderboard(state);
 }

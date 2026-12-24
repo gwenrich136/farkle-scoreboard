@@ -33,7 +33,8 @@ This category handles user input for scoring, provides feedback through animatio
         1. Steps `currentPlayerIndex` back one with wrap-around (e.g., 0 → last player).
         2. Restores the previous player's `score` and `farkle_count` from the `UndoResult`.
         3. Clears `state.atRiskScore` to 0.
-        4. Calls `_recomputeLeaderboard(state)` to re-rank players and set the correct default competitor (e.g., if the undo lands on the leader, rank 1 is shown rather than the leader seeing their own score).
+        4. Recomputes `state.finalRoundTriggered` from the remaining players' scores (`true` if any player's score is still `>= state.targetScore`, `false` otherwise), ensuring that undoing the turn that triggered the final round clears the blinking competition-score indicator (and allows `SFX_FINAL_ROUND_BELL` to fire again when the target is re-reached), while undoing a later turn within the final round keeps it active.
+        5. Calls `_recomputeLeaderboard(state)` to re-rank players and set the correct default competitor (e.g., if the undo lands on the leader, rank 1 is shown rather than the leader seeing their own score).
         On failure (empty journal), state is left unchanged.
 *   **Private Helpers:**
     *   **`_recomputeLeaderboard(state)`**: Sorts `state.rankedPlayerIndices` by score (with turn-distance tie-breaking) and sets `state.currentCompetitorRank`. Defaults competitor to rank 0, but bumps to rank 1 if rank 0 is the current player. Called by both `onEnter()` and the `UNDO` handler to guarantee consistent competitor display behavior on any turn change.
