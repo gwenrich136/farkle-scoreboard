@@ -13,6 +13,7 @@
 #include "phases/BrightnessSettingsPhase.h"
 #include "phases/AnimSpeedSettingsPhase.h"
 #include "phases/TargetScoreSelectionPhase.h"
+#include "phases/ColorSelectionPhase.h"
 #include "phases/PlayerSelectionPhase.h"
 #include "phases/WaitingPhase.h"
 #include "phases/BankingPhase.h"
@@ -45,6 +46,7 @@ public:
         if (std::is_same<T, BrightnessSettingsPhase>::value) return (T*)&phasePool.brightnessSettings;
         if (std::is_same<T, AnimSpeedSettingsPhase>::value) return (T*)&phasePool.animSpeedSettings;
         if (std::is_same<T, TargetScoreSelectionPhase>::value) return (T*)&phasePool.targetScoreSelection;
+        if (std::is_same<T, ColorSelectionPhase>::value) return (T*)&phasePool.colorSelection;
         if (std::is_same<T, PlayerSelectionPhase>::value) return (T*)&phasePool.playerSelection;
         if (std::is_same<T, WaitingPhase>::value) return (T*)&phasePool.waiting;
         if (std::is_same<T, BankingPhase>::value) return (T*)&phasePool.banking;
@@ -77,6 +79,7 @@ private:
         BrightnessSettingsPhase brightnessSettings;
         AnimSpeedSettingsPhase animSpeedSettings;
         TargetScoreSelectionPhase targetScoreSelection;
+        ColorSelectionPhase colorSelection;
         PlayerSelectionPhase playerSelection;
         WaitingPhase waiting;
         BankingPhase banking;

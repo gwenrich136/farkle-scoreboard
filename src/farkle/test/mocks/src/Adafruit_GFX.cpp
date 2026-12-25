@@ -3,6 +3,7 @@
 std::vector<MockAdafruitPrintCall> mockAdafruitPrintCalls;
 std::vector<MockAdafruitDrawLineCall> mockAdafruitDrawLineCalls;
 std::vector<MockAdafruitFillRectCall> mockAdafruitFillRectCalls;
+std::vector<MockAdafruitDrawCircleCall> mockAdafruitDrawCircleCalls;
 int mockAdafruitInitCount = 0;
 int mockAdafruitSetRotationCount = 0;
 int mockAdafruitFillScreenCount = 0;

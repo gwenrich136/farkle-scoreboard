@@ -52,8 +52,12 @@ void simulatePregameFlow(Game& game, int numPlayers) {
     simulateButtonPress(game, ButtonAction::SELECT);
     game.loop();
 
-    // 1. Transition from TargetScoreSelectionPhase to PlayerSelectionPhase
+    // 1. Transition from TargetScoreSelectionPhase to ColorSelectionPhase
     simulateButtonPress(game, ButtonAction::SELECT);
+    game.loop();
+
+    // 1b. Fast-skip ColorSelectionPhase to PlayerSelectionPhase
+    simulateButtonPress(game, ButtonAction::FARKLE);
     game.loop();
 
     // Names from the pool to be consistent

@@ -137,7 +137,16 @@ We will structure our tests into three tiers based on scope and complexity. This
     *   **`test_TargetScoreSelection_InitialState`**: Verifies that the phase starts with the default target score (10,000).
     *   **`test_TargetScoreSelection_Adjustment`**: Verifies that `rotationDelta` (Encoder) increments and decrements the target score correctly.
     *   **`test_TargetScoreSelection_Clamping`**: Verifies that the target score is clamped between 1,000 and 20,000.
-    *   **`test_TargetScoreSelection_Transition`**: Verifies that pressing `BANK`, `FARKLE`, or `SELECT` transitions to `PlayerSelectionPhase`.
+    *   **`test_TargetScoreSelection_Transition`**: Verifies that pressing `SELECT` transitions to `ColorSelectionPhase`, and `BANK`/`FARKLE` do not.
+
+*   **`test_ColorSelectionPhase.cpp`**
+    *   **`test_ColorSelection_InitialRandomAndCoarseWrapping`**: Verifies `onEnter()` starts in `Stage::COARSE` anchored at index `0` (`(0, 0)`) on a full-range random 16-bit `_baseHue` (capable of non-multiple-of-2048 values), wraps `_coarseIndex` on positive/negative/multi-tick encoder deltas while preserving `_baseHue`'s sub-step offset, and renders `"Starting Color"` + `displayColorWheelCoarse(_baseHue, _coarseIndex)`.
+    *   **`test_ColorSelection_CoarseFarkleSkipsFine`**: Verifies pressing `FARKLE` in `Stage::COARSE` skips `Stage::FINE`, commits the coarse hue to `state.prospectiveFirstHue`, and transitions directly to `PlayerSelectionPhase`.
+    *   **`test_ColorSelection_CoarseClearReturnsToTargetScore`**: Verifies pressing `CLEAR` in `Stage::COARSE` returns to `TargetScoreSelectionPhase` without committing `prospectiveFirstHue`.
+    *   **`test_ColorSelection_FineStage_Clamping_AndConfirm`**: Verifies pressing `SELECT` in `Stage::COARSE` enters `Stage::FINE` centered at midpoint (`8`, matching the exact coarse hue), clamps encoder rotation to `0..15` (no wrap), renders `"Fine Tune Color"` + `displayColorWheelFine()`, and commits the fine-tuned hue to `state.prospectiveFirstHue` on `SELECT` when transitioning to `PlayerSelectionPhase`.
+    *   **`test_ColorSelection_FineClearReturnsToCoarse`**: Verifies pressing `CLEAR` in `Stage::FINE` returns to `Stage::COARSE`, preserving both `_baseHue` and `_coarseIndex` without committing `prospectiveFirstHue`, and re-entering `Stage::FINE` resets `_fineIndex` to midpoint (`8`).
+    *   **`test_ColorSelection_IgnoredButtons`**: Verifies `BANK` is ignored in both `Stage::COARSE` and `Stage::FINE`, and `FARKLE` is ignored in `Stage::FINE` (does not commit `prospectiveFirstHue` or transition).
+    *   **`test_ColorSelection_HueWrapAndSentinelSafety`**: Verifies coarse/fine hue wraparound modulo `65536` and that `sanitizePlayerHue()` maps `TextDisplayV2`'s `0xFFFF` white sentinel to `0` (including exact coarse/fine offset collisions landing on `0xFFFF`).
 
 *   **`test_PlayerSelectionPhase.cpp`**
     *   **`test_PlayerSelection_InitialState`**: Verifies that the phase starts with the first name in the pool and an empty player list (after transitioning from target selection).
@@ -178,7 +187,7 @@ We will structure our tests into three tiers based on scope and complexity. This
 **Location:** `test/test_game_logic/medium_tests/`
 
 *   **`test_turn_lifecycle.cpp`**
-    *   **`test_TurnLifecycle_FullSetupAndTurn`**: Enhanced to start in `TargetScoreSelectionPhase`, transition through `PlayerSelectionPhase`, add specific players, and verify that those specific players are the ones active during the `WaitingPhase`.
+    *   **`test_TurnLifecycle_FullSetupAndTurn`**: Enhanced to start in `TargetScoreSelectionPhase`, transition through `ColorSelectionPhase` (verifying Player 1 receives the selected hue and subsequent players derive via the Golden Ratio jump) and `PlayerSelectionPhase`, add specific players, and verify that those specific players are the ones active during the `WaitingPhase`.
     *   **`test_TurnLifecycle_StandardTurn`**: Verifies that a standard turn correctly banks the score and advances to the next player. Also asserts that `MemoryCard::appendTurnRecord()` is called with the correctly packed 32-bit record.
     *   **`test_TurnLifecycle_RoundRobin`**: Verifies that the game correctly cycles through the dynamic list of players created during setup.
     *   **`test_TurnLifecycle_ClearButton`**: Verifies that the clear button resets the `atRiskScore` to 0.
@@ -275,6 +284,9 @@ pio test -e component_tests
 *   **`test_mode_switching`**: Verifies that transitioning between different display modes (e.g., MESSAGE to SELECTION) correctly invalidates the cache and forces a full screen redraw even if text overlaps.
 *   **`test_selection_screen_caching`**: Verifies that state caching works correctly for the interactive selection screen to optimize layout updates.
 *   **`test_colorHSVtoRGB565`**: Verifies that the custom, lightweight hue-to-RGB565 math correctly converts extreme inputs, mapping Hue 0 correctly to Red (0xF800).
+*   **`test_printColorSelectionScreen`**: Verifies that `printColorSelectionScreen()` renders the title (`"Starting Color"` / `"Fine Tune Color"`), Hue in degrees (`0`–`359`) with a drawn degree circle (`drawCircle`) positioned to the upper-right of the degree text, and standard `0–255` `#RRGGBB` hex string tinted in the selected RGB565 color (treating `0xFFFF` as a real hue rather than the white sentinel).
+*   **`test_colorHSVtoRGB888_AllSextants`**: Verifies `colorHSVtoRGB888()` and `printColorSelectionScreen()` across remaining HSV sextants and mixed hues (Orange `30°`, Yellow `60°`, Cyan `180°`, Blue `240°`, Magenta `300°`).
+*   **`test_printColorSelectionScreen_caching`**: Verifies repeated calls with identical `(title, hue)` skip redundant SPI redraws, changing `hue` alone refreshes only the dynamic readout region with exact `fillRect` erase bounds without a full-screen clear, changing `title` triggers a full redraw, and `SELECTION <-> COLOR_SELECTION` mode switches force full redraws (`fillScreen`).
 
 ### 6.7 Example Test Cases: `ControlPad`
 *   **`test_bus_stability_check`**: Verifies that the 3-bit bus enforces a 50ms stability window before emitting a new action, preventing noisy transitions from causing false button presses.
@@ -291,6 +303,10 @@ pio test -e component_tests
 *   **`test_LedProgressGrid_SerpentinePixelIndex`**: Verifies the 8×10 grid dimensions (`GRID_ROWS = 8`, `GRID_COLS = 10`, `GRID_NUM_PIXELS = 80`) and serpentine pixel index mapping on even (Right-to-Left) and odd (Left-to-Right) rows matching `LedGrid_StatusStrip.kicad_sch` (`(0,9) -> 0`, `(0,0) -> 9`, `(1,0) -> 10`, `(1,9) -> 19`, `(7,9) -> 79`).
 *   **`test_LedProgressGrid_TenColumnProgressFill`**: Verifies 10-column progress fill and 4th-degree polynomial partial-pixel brightness math at 500, 1,000, 1,500, and 10,000 points across all 80 addressable pixels (including Row 7 Col 9 = index 79).
 *   **`test_LedProgressGrid_BrightnessScale_AndPreview`**: Verifies `setBrightnessScale()` scales pixel brightness proportionally (clamped `>= 1` for positive scales, `0` for `<= 0.0f`, `1.0f` for `> 1.0f`), short-circuits unchanged scales, scales `displayPlayersPregame()`, and `displayBrightnessPreview()` fills all 80 pixels across 8 distinct saturated row hues and re-renders after `clear()`.
+*   **`test_LedProgressGrid_ColorWheelCoarse`**: Verifies `displayColorWheelCoarse(baseHue, cursorIndex)` anchors pixel `(0,0)` at an arbitrary non-aligned `baseHue` (`12345`), illuminates all 32 perimeter pixels in clockwise order at `(baseHue + idx * 2048) % 65536` with dimmed palette brightness (including bottom-right corner and bottom edge), blinks the cursor pixel on the 500ms timer, lights the 6×8 inner swatch solid in the selected hue at scaled brightness, caches state to skip redundant NeoPixel updates, and invalidates cache on cursor or `baseHue`-only changes.
+*   **`test_LedProgressGrid_ColorWheelFine`**: Verifies `displayColorWheelFine()` illuminates only the 16-LED top-half open arch (`(3,0)..(0,0)..(0,9)..(3,9)`), keeps the bottom perimeter completely OFF, blinks the cursor pixel, lights the 6×8 inner swatch in the fine-tuned hue, respects `_brightnessScale`, caches state, and invalidates cache on `centerHue`-only and `cursorIndex`-only changes.
+*   **`test_LedProgressGrid_ColorWheelEdgeCases`**: Verifies lower and upper fine hue wraparound (`centerHue = 0` -> `63488`, `centerHue = 65000` -> `1256`), out-of-bounds `cursorIndex` clamping (`< 0`, `>= 32` / `>= 16`) for both coarse and fine modes, and bidirectional `Coarse <-> Fine` mode switches with the same `cursorIndex` clearing and re-illuminating all 16 bottom perimeter pixels.
+*   **`test_LedProgressGrid_MixedColorBrightnessCompensation`**: Verifies pure primaries (Red, Green, Blue; $t = 0$) and upper wraparound (`65535`) receive `1.00×` brightness, 50/50 mixed corners (Yellow, Cyan, Magenta; $t = 1$) receive `1 / (1 + HUE_MIXED_BRIGHTNESS_FACTOR)` (`0.67×` at `k = 0.5f`), ascending and descending sextant midpoints (Orange, Chartreuse; $t = 0.5$) scale smoothly, and solid bars, remainder pixels, blinking at-risk extensions, `displayPlayersPregame()` (existing and pending players), and tiny-scale `>= 1` clamping all apply the compensation alongside `_brightnessScale`.
 
 ### 6.9 Example Test Cases: `FarkleWarningLights`
 *   **`test_Update_SetsCorrectColorsAndBrightness`**: Verifies that the component correctly sets NeoPixel colors and brightness based on player status (Active/Idle) and farkle count (0: White/Off, 1: Yellow, 2+: Red).

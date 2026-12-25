@@ -9,7 +9,15 @@ LedProgressGrid::LedProgressGrid(uint8_t pin)
     setBrightnessScale_called(false),
     brightnessPreview_called(false),
     brightnessPreview_callCount(0),
-    is_showing_brightness_preview(false) {
+    is_showing_brightness_preview(false),
+    colorWheelCoarse_called(false),
+    colorWheelCoarse_callCount(0),
+    captured_coarseBaseHue(0),
+    captured_coarseCursorIndex(-1),
+    colorWheelFine_called(false),
+    colorWheelFine_callCount(0),
+    captured_fineCenterHue(0),
+    captured_fineCursorIndex(-1) {
     // Constructor can be empty for the mock
 }
 
@@ -51,6 +59,22 @@ void LedProgressGrid::displayBrightnessPreview() {
     brightnessPreview_called = true;
     brightnessPreview_callCount++;
     is_showing_brightness_preview = true;
+}
+
+void LedProgressGrid::displayColorWheelCoarse(uint16_t baseHue, int cursorIndex) {
+    colorWheelCoarse_called = true;
+    colorWheelCoarse_callCount++;
+    captured_coarseBaseHue = baseHue;
+    captured_coarseCursorIndex = cursorIndex;
+    is_showing_brightness_preview = false;
+}
+
+void LedProgressGrid::displayColorWheelFine(uint16_t centerHue, int cursorIndex) {
+    colorWheelFine_called = true;
+    colorWheelFine_callCount++;
+    captured_fineCenterHue = centerHue;
+    captured_fineCursorIndex = cursorIndex;
+    is_showing_brightness_preview = false;
 }
 
 void LedProgressGrid::update(const int* scores, int playerCount, int currentPlayerIndex, int blinkingScore) {

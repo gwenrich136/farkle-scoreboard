@@ -10,6 +10,7 @@
 #define GRID_ROWS 8
 #define GRID_COLS 10
 #define GRID_NUM_PIXELS (GRID_ROWS * GRID_COLS)
+#define HUE_MIXED_BRIGHTNESS_FACTOR 0.5f
 
 /**
  * LedProgressGrid
@@ -22,7 +23,8 @@
  * - Map logical (row, col) coordinates to physical serpentine pixel indices (0..79).
  * - Render banked and blinking at-risk scores across 10 columns with perceptual gamma correction.
  * - Dynamically scale the display ceiling to max(targetScore, highestPotentialScore).
- * - Scale grid brightness and render a saturated 8-row brightness preview.
+ * - Scale grid brightness, compensate mixed-color apparent brightness across hues, and render a saturated 8-row brightness preview.
+ * - Render coarse (32-LED perimeter) and fine (16-LED top arch) color wheel pickers with 6x8 swatch.
  * - Cache rendered state to skip redundant NeoPixel bus updates.
  */
 class LedProgressGrid {
@@ -31,7 +33,9 @@ public:
     NONE,
     IN_GAME,
     PRE_GAME,
-    BRIGHTNESS_PREVIEW
+    BRIGHTNESS_PREVIEW,
+    COLOR_WHEEL_COARSE,
+    COLOR_WHEEL_FINE
   };
 
   struct State {
@@ -43,6 +47,8 @@ public:
     bool isPlayerPending = false;
     int playerCount = 0;
     int maxScore = 0;
+    int cursorIndex = -1;
+    uint16_t anchorHue = 0;
     bool isDirty = true;
 
     bool operator==(const State& other) const {
@@ -53,7 +59,9 @@ public:
           isBlinkOn != other.isBlinkOn ||
           isPlayerPending != other.isPlayerPending ||
           playerCount != other.playerCount ||
-          maxScore != other.maxScore) {
+          maxScore != other.maxScore ||
+          cursorIndex != other.cursorIndex ||
+          anchorHue != other.anchorHue) {
         return false;
       }
       for (int i = 0; i < playerCount; ++i) {
@@ -75,10 +83,13 @@ public:
   void clear();
   void setBrightnessScale(float scale);
   void displayBrightnessPreview();
+  void displayColorWheelCoarse(uint16_t baseHue, int cursorIndex);
+  void displayColorWheelFine(uint16_t centerHue, int cursorIndex);
   void update(const int* scores, int playerCount, int currentPlayerIndex, int blinkingScore);
   void displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue);
   int getMaxScore() const { return _maxScore; }
   static int get_pixel_index(int row, int col);
+  static float getHueBrightnessFactor(uint16_t hue);
 
 private:
   Adafruit_NeoPixel _pixels;
@@ -92,12 +103,18 @@ private:
 
   State _lastState;
 
-  void illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness = 255);
+  void illuminate_row(int row, uint16_t hue, float ratio, uint8_t brightness);
   int getRemainderBrightness(float remainder, int fullBrightness);
-  uint8_t getScaledBrightness(uint8_t baseBrightness) const;
+  uint8_t getCompensatedBrightness(uint16_t hue, uint8_t baseBrightness) const;
+  uint32_t getCompensatedColor(uint16_t hue, uint8_t baseBrightness) const;
+  void updateBlinkState();
 
   bool shouldRefresh(const State& newState);
-  void renderPlayerRows(PlayerRows rows, uint16_t hue, float ratio, uint8_t brightness);
+  void renderPlayerRows(PlayerRows rows, uint16_t hue, float ratio, uint8_t baseBrightness);
+  void setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor);
+  void drawCoarsePerimeter(uint16_t baseHue, int cursorIndex);
+  void drawFineArch(uint16_t centerHue, int cursorIndex);
+  void fillColorWheelSwatch(uint16_t hue);
 };
 
 #endif

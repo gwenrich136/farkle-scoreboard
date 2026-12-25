@@ -21,6 +21,14 @@ public:
     bool brightnessPreview_called;
     int brightnessPreview_callCount;
     bool is_showing_brightness_preview;
+    bool colorWheelCoarse_called;
+    int colorWheelCoarse_callCount;
+    uint16_t captured_coarseBaseHue;
+    int captured_coarseCursorIndex;
+    bool colorWheelFine_called;
+    int colorWheelFine_callCount;
+    uint16_t captured_fineCenterHue;
+    int captured_fineCursorIndex;
 
     LedProgressGrid(uint8_t pin);
     void begin();
@@ -31,6 +39,8 @@ public:
     void clear();
     void setBrightnessScale(float scale);
     void displayBrightnessPreview();
+    void displayColorWheelCoarse(uint16_t baseHue, int cursorIndex);
+    void displayColorWheelFine(uint16_t centerHue, int cursorIndex);
     void update(const int* scores, int playerCount, int currentPlayerIndex, int blinkingScore);
     void displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue);
 };

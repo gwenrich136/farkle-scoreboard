@@ -71,7 +71,7 @@ void test_TargetScoreSelection_Clamping() {
     TEST_ASSERT_EQUAL_INT(20000, game.state.targetScore);
 }
 
-// Verifies that pressing SELECT transitions to PlayerSelectionPhase, and BANK/FARKLE do not.
+// Verifies that pressing SELECT transitions to ColorSelectionPhase, and BANK/FARKLE do not.
 void test_TargetScoreSelection_Transition() {
     Game game;
     setup_and_transition_to_target_score_selection(game);
@@ -93,8 +93,10 @@ void test_TargetScoreSelection_Transition() {
     // Transition with SELECT
     simulateButtonPress(game, ButtonAction::SELECT);
 
-    // Should be in PlayerSelectionPhase
-    TEST_ASSERT_EQUAL_STRING("Add Player", game.textDisplay.captured_title.c_str());
+    // Should be in ColorSelectionPhase
+    TEST_ASSERT_EQUAL_PTR(game.getPhase<ColorSelectionPhase>(), game.currentPhase);
+    TEST_ASSERT_EQUAL_STRING("Starting Color", game.textDisplay.captured_colorSelectionTitle.c_str());
+    TEST_ASSERT_TRUE(game.grid.colorWheelCoarse_called);
 }
 
 void run_target_score_selection_phase_tests() {

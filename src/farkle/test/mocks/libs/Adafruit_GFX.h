@@ -45,9 +45,15 @@ struct MockAdafruitFillRectCall {
     uint16_t color;
 };
 
+struct MockAdafruitDrawCircleCall {
+    int16_t x0, y0, r;
+    uint16_t color;
+};
+
 extern std::vector<MockAdafruitPrintCall> mockAdafruitPrintCalls;
 extern std::vector<MockAdafruitDrawLineCall> mockAdafruitDrawLineCalls;
 extern std::vector<MockAdafruitFillRectCall> mockAdafruitFillRectCalls;
+extern std::vector<MockAdafruitDrawCircleCall> mockAdafruitDrawCircleCalls;
 extern int mockAdafruitInitCount;
 extern int mockAdafruitSetRotationCount;
 extern int mockAdafruitFillScreenCount;
@@ -88,6 +94,10 @@ public:
 
     void fillRect(int16_t x, int16_t y, int16_t w, int16_t h, uint16_t color) {
         mockAdafruitFillRectCalls.push_back({x, y, w, h, color});
+    }
+
+    void drawCircle(int16_t x0, int16_t y0, int16_t r, uint16_t color) {
+        mockAdafruitDrawCircleCalls.push_back({x0, y0, r, color});
     }
 
     void fillScreen(uint16_t color) {

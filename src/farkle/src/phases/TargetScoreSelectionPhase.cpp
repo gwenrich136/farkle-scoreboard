@@ -9,7 +9,7 @@ void TargetScoreSelectionPhase::onEnter(Game& game, GameState& state) {
 GamePhase* TargetScoreSelectionPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (input.action == ButtonAction::SELECT) {
         game.setTargetScore(state.targetScore);
-        return game.getPhase<PlayerSelectionPhase>();
+        return game.getPhase<ColorSelectionPhase>();
     }
 
     // Input Priority: Only process rotation if no digital action occurred
@@ -26,8 +26,8 @@ GamePhase* TargetScoreSelectionPhase::update(Game& game, GameState& state, GameI
 }
 
 void TargetScoreSelectionPhase::updateProgressGrid(const GameState& state, const Displays& displays) {
-    // The grid is cleared by Game::resetGame() before entering this phase.
-    // We don't need to do anything here to keep it clear.
+    // Explicitly clear the grid so returning from ColorSelectionPhase removes the color wheel.
+    displays.grid.clear();
 }
 
 void TargetScoreSelectionPhase::updateTextDisplay(const GameState& state, const Displays& displays) {

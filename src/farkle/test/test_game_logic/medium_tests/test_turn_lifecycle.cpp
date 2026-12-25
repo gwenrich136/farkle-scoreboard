@@ -4,6 +4,8 @@
 #include <unity.h>
 #include "Arduino.h"
 
+#define COLOR_FINE_TUNE_SINGLE_STEP 1
+
 /**
  * test_TurnLifecycle_FullSetupAndTurn
  *
@@ -32,8 +34,17 @@ void test_TurnLifecycle_FullSetupAndTurn() {
     TEST_ASSERT_EQUAL_STRING("Target Score", game.textDisplay.captured_title.c_str());
     TEST_ASSERT_EQUAL_STRING("10,000", game.textDisplay.captured_item.c_str());
 
-    // Transition to Player Selection
+    // Transition to Color Selection
     simulateButtonPress(game, ButtonAction::SELECT);
+    game.loop();
+
+    // 1b. Color Selection (Coarse -> Fine -> Confirm)
+    TEST_ASSERT_EQUAL_STRING("Starting Color", game.textDisplay.captured_colorSelectionTitle.c_str());
+    simulateButtonPress(game, ButtonAction::SELECT); // Enter Fine Tune
+    TEST_ASSERT_EQUAL_STRING("Fine Tune Color", game.textDisplay.captured_colorSelectionTitle.c_str());
+    simulateRotation(game, COLOR_FINE_TUNE_SINGLE_STEP); // Fine-tune +1 step
+    uint16_t chosenFirstHue = game.textDisplay.captured_colorSelectionHue;
+    simulateButtonPress(game, ButtonAction::SELECT); // Confirm -> Player Selection
     game.loop();
 
     // 2. Initial selection state (Geewee selected)
@@ -48,6 +59,7 @@ void test_TurnLifecycle_FullSetupAndTurn() {
     simulateButtonPress(game, ButtonAction::SELECT);
     TEST_ASSERT_EQUAL_INT(1, game.state.players.size());
     TEST_ASSERT_EQUAL_STRING("Coach", game.state.players[0].name.c_str());
+    TEST_ASSERT_EQUAL_UINT16(chosenFirstHue, game.state.players[0].hue);
 
     // 5. Add "Alex"
     // After adding Coach (index 2), Sheshe is now at index 2.
@@ -56,6 +68,8 @@ void test_TurnLifecycle_FullSetupAndTurn() {
     simulateButtonPress(game, ButtonAction::SELECT);
     TEST_ASSERT_EQUAL_INT(2, game.state.players.size());
     TEST_ASSERT_EQUAL_STRING("Alex", game.state.players[1].name.c_str());
+    uint16_t expectedSecondHue = static_cast<uint16_t>((static_cast<uint32_t>(chosenFirstHue) + IRRATIONAL_RATIO_JUMP) % HUE_MAX_16BIT);
+    TEST_ASSERT_EQUAL_UINT16(expectedSecondHue, game.state.players[1].hue);
 
     // 6. Start Game
     simulateButtonPress(game, ButtonAction::FARKLE);

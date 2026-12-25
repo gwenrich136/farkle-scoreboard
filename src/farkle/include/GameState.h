@@ -6,9 +6,9 @@
 #include <cstdint>
 #include <optional>
 #include <Arduino.h>
+#include "GameConstants.h"
 
 #define MAX_SCORE 99999
-#define HUE_MAX_16BIT 65536
 #define IRRATIONAL_RATIO_JUMP 40698
 
 struct Player {

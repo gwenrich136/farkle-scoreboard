@@ -138,7 +138,7 @@ The following files will be created or modified to implement the Game State Mach
 *   **`src/farkle/include/Game.h`** & **`src/farkle/src/Game.cpp`**
     *   **Why:** Implements the main `Game` engine class, which acts as a pure state machine manager and context for the phases.
     *   **Implementation Details:**
-        *   The header will define the `PhasePool` as a private struct containing one instance of each concrete phase, including `StartupPhase`, `SettingsMenuPhase`, `VolumeSettingsPhase`, `BrightnessSettingsPhase`, `AnimSpeedSettingsPhase`, `TargetScoreSelectionPhase`, and `PlayerSelectionPhase`.
+        *   The header will define the `PhasePool` as a private struct containing one instance of each concrete phase, including `StartupPhase`, `SettingsMenuPhase`, `VolumeSettingsPhase`, `BrightnessSettingsPhase`, `AnimSpeedSettingsPhase`, `TargetScoreSelectionPhase`, `ColorSelectionPhase`, and `PlayerSelectionPhase`.
         *   The class will own the `PhasePool`, the `GameState` object, `GamePhase* currentPhase`, and all hardware component classes.
         *   It will provide a public templated method for phases to acquire pointers to other phases: `template<typename T> T* getPhase();`.
         *   **Context Methods**:
@@ -167,6 +167,7 @@ Detailed implementation plans for each phase are organized by category:
     *   `BrightnessSettingsPhase`
     *   `AnimSpeedSettingsPhase`
     *   `TargetScoreSelectionPhase`
+    *   `ColorSelectionPhase`
     *   `PlayerSelectionPhase`
 *   **[In-Game Phases](IN_GAME_PHASES.md)**
     *   `WaitingPhase`
