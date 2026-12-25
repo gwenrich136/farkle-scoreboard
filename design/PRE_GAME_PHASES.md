@@ -138,9 +138,9 @@ stateDiagram-v2
 *   **Defined in:** `src/farkle/include/phases/ColorSelectionPhase.h` & `src/farkle/src/phases/ColorSelectionPhase.cpp`
 *   **Implementation Details:**
     1.  **Two-Stage Selection (`Stage::COARSE` -> `Stage::FINE`):**
-        *   **`onEnter()`:** Resets `_stage = Stage::COARSE`, picks a random `_coarseIndex` in `0..31` (so the default experience produces a fresh random palette every game), and resets `_fineIndex = COLOR_WHEEL_FINE_MIDPOINT` (`8`).
+        *   **`onEnter()`:** Resets `_stage = Stage::COARSE`, picks a full-range random 16-bit `_baseHue` (`sanitizePlayerHue(random(0, 65536))`) so the default experience can land on any 16-bit hue across the spectrum, anchors `_coarseIndex = 0` (top-left `(0, 0)` so the initial selection is literally `_baseHue`), and resets `_fineIndex = COLOR_WHEEL_FINE_MIDPOINT` (`8`).
         *   **Stage 1 (`COARSE` — 32 steps, wrapping):**
-            *   Encoder rotation wraps `_coarseIndex` across `0..31` via `PreGamePhase::wrapIndex()` (`2048` hue units / `11.25°` per step).
+            *   Encoder rotation wraps `_coarseIndex` across `0..31` via `PreGamePhase::wrapIndex()` (`(baseHue + idx * 2048) % 65536`, `2048` hue units / `11.25°` per step while preserving `_baseHue`'s sub-step offset).
             *   **`SELECT`:** Transitions to `Stage::FINE` and resets `_fineIndex = 8` (exact `coarseHue`, so a quick second `SELECT` confirms without changing the color).
             *   **`FARKLE`:** Fast-skips `Stage::FINE`, commits `state.prospectiveFirstHue = coarseHue`, and transitions directly to `PlayerSelectionPhase`.
             *   **`CLEAR`:** Returns `game.getPhase<TargetScoreSelectionPhase>()`.
@@ -148,12 +148,12 @@ stateDiagram-v2
             *   Zooms into a `4096`-unit (`22.5°`) arc centered on `coarseHue` with `256` hue units (`~1.4°`) per step: `hue = (coarseHue + (_fineIndex - 8) * 256) % 65536`.
             *   Encoder rotation increments/decrements `_fineIndex` **clamped** to `0..15` (does not wrap).
             *   **`SELECT`:** Commits `state.prospectiveFirstHue = currentHue` and returns `game.getPhase<PlayerSelectionPhase>()`.
-            *   **`CLEAR`:** Returns to `Stage::COARSE` (preserving `_coarseIndex`).
-        *   *Sentinel Safety:* Because all coarse (`×2048`) and fine (`×256`) hue values are even, the selected hue can never collide with `TextDisplayV2`'s `0xFFFF` white sentinel.
+            *   **`CLEAR`:** Returns to `Stage::COARSE` (preserving both `_baseHue` and `_coarseIndex`).
+        *   *Sentinel Safety:* Because `_baseHue` can be any 16-bit hue, `sanitizePlayerHue()` maps `TEXT_DISPLAY_WHITE_SENTINEL` (`0xFFFF`) to `0` on `onEnter()`, `getCoarseHue()`, and `getCurrentHue()` so the committed hue can never collide with `TextDisplayV2`'s `0xFFFF` white sentinel.
     2.  **Display Behavior (Hooks):**
         *   **`updateTextDisplay()`:** Calls `textDisplay.printColorSelectionScreen(title, currentHue)` where `title` is `"Starting Color"` in `COARSE` and `"Fine Tune Color"` in `FINE`. Displays Hue in degrees (`0`–`359` with a drawn degree circle) and standard `0–255` Hex RGB (e.g., `#FF7800`) tinted in the selected hue.
         *   **`updateProgressGrid()`:**
-            *   In `COARSE`: calls `grid.displayColorWheelCoarse(_coarseIndex)` (32-LED full perimeter ring + 6×8 solid center swatch).
+            *   In `COARSE`: calls `grid.displayColorWheelCoarse(_baseHue, _coarseIndex)` (32-LED full perimeter ring anchored at `(0, 0)` with `_baseHue` + 6×8 solid center swatch).
             *   In `FINE`: calls `grid.displayColorWheelFine(coarseHue, _fineIndex)` (16-LED top-half open arch + 6×8 solid center swatch; bottom perimeter OFF to visually reinforce clamping).
 
 ### PlayerSelectionPhase

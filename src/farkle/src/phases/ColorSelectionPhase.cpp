@@ -4,22 +4,24 @@
 
 ColorSelectionPhase::ColorSelectionPhase()
     : _stage(Stage::COARSE),
+      _baseHue(0),
       _coarseIndex(0),
       _fineIndex(COLOR_WHEEL_FINE_MIDPOINT) {}
 
 void ColorSelectionPhase::onEnter(Game& game, GameState& state) {
     _stage = Stage::COARSE;
-    _coarseIndex = static_cast<int>(random(0, COLOR_WHEEL_COARSE_STEPS));
+    _baseHue = sanitizePlayerHue(static_cast<uint16_t>(random(0, HUE_MAX_16BIT)));
+    _coarseIndex = 0;
     _fineIndex = COLOR_WHEEL_FINE_MIDPOINT;
 }
 
 uint16_t ColorSelectionPhase::getCoarseHue() const {
-    return colorWheelCoarseHue(_coarseIndex);
+    return sanitizePlayerHue(colorWheelCoarseHue(_baseHue, _coarseIndex));
 }
 
 uint16_t ColorSelectionPhase::getCurrentHue() const {
     uint16_t coarseHue = getCoarseHue();
-    return (_stage == Stage::COARSE) ? coarseHue : colorWheelFineHue(coarseHue, _fineIndex);
+    return sanitizePlayerHue((_stage == Stage::COARSE) ? coarseHue : colorWheelFineHue(coarseHue, _fineIndex));
 }
 
 GamePhase* ColorSelectionPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
@@ -67,7 +69,7 @@ GamePhase* ColorSelectionPhase::updateFine(Game& game, GameState& state, GameInp
 
 void ColorSelectionPhase::updateProgressGrid(const GameState& state, const Displays& displays) {
     if (_stage == Stage::COARSE) {
-        displays.grid.displayColorWheelCoarse(_coarseIndex);
+        displays.grid.displayColorWheelCoarse(_baseHue, _coarseIndex);
     } else {
         displays.grid.displayColorWheelFine(getCoarseHue(), _fineIndex);
     }

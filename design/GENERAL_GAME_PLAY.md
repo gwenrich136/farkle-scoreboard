@@ -28,9 +28,9 @@ The game begins at the Startup menu (`Farkle!`) where players can resume an acti
 -   **Confirmation:** Pressing `SELECT` (Encoder Push) confirms the target score and transitions to the "Starting Color Selection" screen.
 
 ### 1.2 Starting Color Selection
--   **Initial State:** The scoreboard starts on a **random hue** each game so that pressing `SELECT` twice quickly preserves the default "fresh random palette" feel.
+-   **Initial State:** The scoreboard starts on a **full-range random 16-bit hue** each game, anchored at the top-left corner `(0, 0)` of the perimeter wheel, so that pressing `SELECT` twice (or `FARKLE`) quickly preserves the default "fresh random palette" feel across the entire color spectrum.
 -   **Stage 1 — Coarse Selection (`"Starting Color"`):**
-    -   The **32-LED outer perimeter** of the 8×10 LED grid displays the full `360°` hue wheel (dimmed), with the currently selected LED blinking at full scaled brightness.
+    -   The **32-LED outer perimeter** of the 8×10 LED grid displays the full `360°` hue wheel (dimmed) rotated to start at the random hue on top-left `(0, 0)`, with the currently selected LED blinking at full scaled brightness.
     -   The **inner 6×8 block** glows solid in the currently selected color so players see a true WYSIWYG swatch.
     -   The LCD displays `"Starting Color"`, the current Hue in degrees (e.g., `28°`), and its Hex RGB code (e.g., `#FF7800`) in the selected color.
     -   Rotating the dial wraps smoothly around all 32 hues. Pressing `SELECT` locks the coarse hue and enters Fine Tune; pressing `FARKLE` skips Fine Tune and jumps straight to Player Selection with the current coarse color; pressing `CLEAR` returns to Target Score Selection.

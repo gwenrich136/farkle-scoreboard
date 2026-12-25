@@ -12,6 +12,7 @@ LedProgressGrid::LedProgressGrid(uint8_t pin)
     is_showing_brightness_preview(false),
     colorWheelCoarse_called(false),
     colorWheelCoarse_callCount(0),
+    captured_coarseBaseHue(0),
     captured_coarseCursorIndex(-1),
     colorWheelFine_called(false),
     colorWheelFine_callCount(0),
@@ -60,9 +61,10 @@ void LedProgressGrid::displayBrightnessPreview() {
     is_showing_brightness_preview = true;
 }
 
-void LedProgressGrid::displayColorWheelCoarse(int cursorIndex) {
+void LedProgressGrid::displayColorWheelCoarse(uint16_t baseHue, int cursorIndex) {
     colorWheelCoarse_called = true;
     colorWheelCoarse_callCount++;
+    captured_coarseBaseHue = baseHue;
     captured_coarseCursorIndex = cursorIndex;
     is_showing_brightness_preview = false;
 }

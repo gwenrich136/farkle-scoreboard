@@ -48,7 +48,7 @@ public:
     int playerCount = 0;
     int maxScore = 0;
     int cursorIndex = -1;
-    uint16_t centerHue = 0;
+    uint16_t anchorHue = 0;
     bool isDirty = true;
 
     bool operator==(const State& other) const {
@@ -61,7 +61,7 @@ public:
           playerCount != other.playerCount ||
           maxScore != other.maxScore ||
           cursorIndex != other.cursorIndex ||
-          centerHue != other.centerHue) {
+          anchorHue != other.anchorHue) {
         return false;
       }
       for (int i = 0; i < playerCount; ++i) {
@@ -83,7 +83,7 @@ public:
   void clear();
   void setBrightnessScale(float scale);
   void displayBrightnessPreview();
-  void displayColorWheelCoarse(int cursorIndex);
+  void displayColorWheelCoarse(uint16_t baseHue, int cursorIndex);
   void displayColorWheelFine(uint16_t centerHue, int cursorIndex);
   void update(const int* scores, int playerCount, int currentPlayerIndex, int blinkingScore);
   void displayPlayersPregame(std::optional<uint16_t> pendingPlayerHue);
@@ -112,7 +112,7 @@ private:
   bool shouldRefresh(const State& newState);
   void renderPlayerRows(PlayerRows rows, uint16_t hue, float ratio, uint8_t baseBrightness);
   void setColorWheelPixel(int row, int col, uint16_t hue, bool isCursor);
-  void drawCoarsePerimeter(int cursorIndex);
+  void drawCoarsePerimeter(uint16_t baseHue, int cursorIndex);
   void drawFineArch(uint16_t centerHue, int cursorIndex);
   void fillColorWheelSwatch(uint16_t hue);
 };

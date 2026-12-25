@@ -7,18 +7,26 @@
 #include "Arduino.h"
 
 #define TEST_INDEX_ZERO 0
+#define TEST_INDEX_ONE 1
 #define TEST_INDEX_MAX_COARSE (COLOR_WHEEL_COARSE_STEPS - 1)
 #define TEST_INDEX_MAX_FINE (COLOR_WHEEL_FINE_STEPS - 1)
 #define TEST_STEP_ONE 1
 #define TEST_STEP_NEG_ONE -1
+#define TEST_COARSE_ROTATE_FIVE 5
 #define TEST_MULTI_TICK_FORWARD 35
 #define TEST_MULTI_TICK_BACKWARD -35
 #define TEST_FINE_ROTATE_UP 3
 #define TEST_FINE_ROTATE_OVER_MAX 25
 #define TEST_FINE_ROTATE_UNDER_MIN -25
-#define TEST_WHITE_SENTINEL_HUE 0xFFFFu
+#define TEST_RANDOM_TRIAL_COUNT 16
+#define TEST_WHITE_SENTINEL_HUE TEXT_DISPLAY_WHITE_SENTINEL
 #define TEST_ZERO_HUE 0u
-#define TEST_MIN_FINE_OFFSET_FROM_ZERO (HUE_MAX_16BIT - (COLOR_WHEEL_FINE_MIDPOINT * COLOR_WHEEL_FINE_HUE_STEP))
+#define TEST_NON_SENTINEL_HUE 12345u
+#define TEST_BASE_HUE_COARSE_SENTINEL_COLLISION (TEXT_DISPLAY_WHITE_SENTINEL - COLOR_WHEEL_COARSE_HUE_STEP)
+#define TEST_CENTER_HUE_FINE_SENTINEL_COLLISION (TEXT_DISPLAY_WHITE_SENTINEL - COLOR_WHEEL_FINE_HUE_STEP)
+#define TEST_FINE_INDEX_ONE_ABOVE_MIDPOINT (COLOR_WHEEL_FINE_MIDPOINT + 1)
+#define TEST_FINE_MAX_NEGATIVE_OFFSET (COLOR_WHEEL_FINE_MIDPOINT * COLOR_WHEEL_FINE_HUE_STEP)
+#define TEST_MIN_FINE_OFFSET_FROM_ZERO (HUE_MAX_16BIT - TEST_FINE_MAX_NEGATIVE_OFFSET)
 #define TEST_EXPECTED_FINE_UP_OFFSET (TEST_FINE_ROTATE_UP * COLOR_WHEEL_FINE_HUE_STEP)
 
 // Helper to enter ColorSelectionPhase via Startup -> TargetScore -> ColorSelection
@@ -29,8 +37,10 @@ static void setup_and_transition_to_color_selection(Game& game) {
     game.loop();
 }
 
-// Verifies onEnter() starts in Stage::COARSE on a valid random index (0..31), wraps on
-// positive/negative/multi-tick encoder deltas, and renders "Starting Color" + displayColorWheelCoarse().
+// Verifies onEnter() starts in Stage::COARSE anchored at index 0 ((0, 0)) on a full-range random
+// 16-bit _baseHue (capable of non-multiple-of-2048 values), wraps _coarseIndex on positive/negative/
+// multi-tick encoder deltas while preserving _baseHue's sub-step offset, and renders "Starting Color"
+// + displayColorWheelCoarse(_baseHue, _coarseIndex).
 void test_ColorSelection_InitialRandomAndCoarseWrapping() {
     Game game;
     setup_and_transition_to_color_selection(game);
@@ -39,31 +49,47 @@ void test_ColorSelection_InitialRandomAndCoarseWrapping() {
     TEST_ASSERT_EQUAL_PTR(phase, game.currentPhase);
     TEST_ASSERT_EQUAL_INT(static_cast<int>(ColorSelectionPhase::Stage::COARSE), static_cast<int>(phase->getStage()));
 
-    int initialIdx = phase->getCoarseIndex();
-    TEST_ASSERT_GREATER_OR_EQUAL(TEST_INDEX_ZERO, initialIdx);
-    TEST_ASSERT_LESS_OR_EQUAL(TEST_INDEX_MAX_COARSE, initialIdx);
+    // Starts anchored at coarse index 0 so initial selection equals _baseHue
+    uint16_t baseHue = phase->getBaseHue();
+    TEST_ASSERT_EQUAL_INT(TEST_INDEX_ZERO, phase->getCoarseIndex());
+    TEST_ASSERT_NOT_EQUAL(TEST_WHITE_SENTINEL_HUE, baseHue);
+    TEST_ASSERT_EQUAL_UINT16(baseHue, phase->getCoarseHue());
     TEST_ASSERT_EQUAL_STRING("Starting Color", game.textDisplay.captured_colorSelectionTitle.c_str());
-    TEST_ASSERT_EQUAL_UINT16(static_cast<uint16_t>(initialIdx * COLOR_WHEEL_COARSE_HUE_STEP), game.textDisplay.captured_colorSelectionHue);
+    TEST_ASSERT_EQUAL_UINT16(baseHue, game.textDisplay.captured_colorSelectionHue);
     TEST_ASSERT_TRUE(game.grid.colorWheelCoarse_called);
-    TEST_ASSERT_EQUAL_INT(initialIdx, game.grid.captured_coarseCursorIndex);
+    TEST_ASSERT_EQUAL_UINT16(baseHue, game.grid.captured_coarseBaseHue);
+    TEST_ASSERT_EQUAL_INT(TEST_INDEX_ZERO, game.grid.captured_coarseCursorIndex);
 
-    // Multi-tick forward wrap (+35 == +3 mod 32)
-    int expectedAfterForward = (initialIdx + TEST_MULTI_TICK_FORWARD) % COLOR_WHEEL_COARSE_STEPS;
+    // Multi-tick forward wrap (+35 == +3 mod 32) preserves _baseHue sub-step offset
+    int expectedAfterForward = TEST_MULTI_TICK_FORWARD % COLOR_WHEEL_COARSE_STEPS;
     simulateRotation(game, TEST_MULTI_TICK_FORWARD);
     TEST_ASSERT_EQUAL_INT(expectedAfterForward, phase->getCoarseIndex());
+    TEST_ASSERT_EQUAL_UINT16(baseHue, phase->getBaseHue());
+    TEST_ASSERT_EQUAL_UINT16(baseHue, game.grid.captured_coarseBaseHue);
     TEST_ASSERT_EQUAL_INT(expectedAfterForward, game.grid.captured_coarseCursorIndex);
+    TEST_ASSERT_EQUAL_UINT16(sanitizePlayerHue(colorWheelCoarseHue(baseHue, expectedAfterForward)), phase->getCoarseHue());
 
-    // Multi-tick backward wrap (-35 returns to initialIdx)
+    // Multi-tick backward wrap (-35 returns to index 0 and original _baseHue)
     simulateRotation(game, TEST_MULTI_TICK_BACKWARD);
-    TEST_ASSERT_EQUAL_INT(initialIdx, phase->getCoarseIndex());
+    TEST_ASSERT_EQUAL_INT(TEST_INDEX_ZERO, phase->getCoarseIndex());
+    TEST_ASSERT_EQUAL_UINT16(baseHue, phase->getCoarseHue());
 
     // Wrap across 0 -> 31 -> 0
-    simulateRotation(game, -initialIdx);
-    TEST_ASSERT_EQUAL_INT(TEST_INDEX_ZERO, phase->getCoarseIndex());
     simulateRotation(game, TEST_STEP_NEG_ONE);
     TEST_ASSERT_EQUAL_INT(TEST_INDEX_MAX_COARSE, phase->getCoarseIndex());
+    TEST_ASSERT_EQUAL_UINT16(sanitizePlayerHue(colorWheelCoarseHue(baseHue, TEST_INDEX_MAX_COARSE)), phase->getCoarseHue());
     simulateRotation(game, TEST_STEP_ONE);
     TEST_ASSERT_EQUAL_INT(TEST_INDEX_ZERO, phase->getCoarseIndex());
+
+    // Verify full-range random sampling produces non-multiple-of-2048 hues
+    bool sawNonAlignedBaseHue = (baseHue % COLOR_WHEEL_COARSE_HUE_STEP) != TEST_ZERO_HUE;
+    for (int i = TEST_INDEX_ZERO; i < TEST_RANDOM_TRIAL_COUNT && !sawNonAlignedBaseHue; ++i) {
+        phase->onEnter(game, game.state);
+        if ((phase->getBaseHue() % COLOR_WHEEL_COARSE_HUE_STEP) != TEST_ZERO_HUE) {
+            sawNonAlignedBaseHue = true;
+        }
+    }
+    TEST_ASSERT_TRUE(sawNonAlignedBaseHue);
 }
 
 // Verifies pressing FARKLE in Stage::COARSE skips Stage::FINE, commits coarse hue to
@@ -132,7 +158,8 @@ void test_ColorSelection_FineStage_Clamping_AndConfirm() {
     // Move to midpoint + 3
     simulateRotation(game, COLOR_WHEEL_FINE_MIDPOINT + TEST_FINE_ROTATE_UP);
     TEST_ASSERT_EQUAL_INT(COLOR_WHEEL_FINE_MIDPOINT + TEST_FINE_ROTATE_UP, phase->getFineIndex());
-    uint16_t expectedFineHue = static_cast<uint16_t>((static_cast<uint32_t>(coarseHue) + TEST_EXPECTED_FINE_UP_OFFSET) % HUE_MAX_16BIT);
+    uint16_t expectedFineHue = sanitizePlayerHue(
+        static_cast<uint16_t>((static_cast<uint32_t>(coarseHue) + TEST_EXPECTED_FINE_UP_OFFSET) % HUE_MAX_16BIT));
     TEST_ASSERT_EQUAL_UINT16(expectedFineHue, phase->getCurrentHue());
 
     // Confirm with SELECT -> PlayerSelectionPhase
@@ -142,25 +169,33 @@ void test_ColorSelection_FineStage_Clamping_AndConfirm() {
     TEST_ASSERT_EQUAL_UINT16(expectedFineHue, *game.state.prospectiveFirstHue);
 }
 
-// Verifies pressing CLEAR in Stage::FINE returns to Stage::COARSE, preserving _coarseIndex
-// without committing prospectiveFirstHue, and re-entering FINE resets _fineIndex to midpoint.
+// Verifies pressing CLEAR in Stage::FINE returns to Stage::COARSE, preserving both _baseHue and
+// _coarseIndex without committing prospectiveFirstHue, and re-entering FINE resets _fineIndex to midpoint.
 void test_ColorSelection_FineClearReturnsToCoarse() {
     Game game;
     setup_and_transition_to_color_selection(game);
 
     ColorSelectionPhase* phase = game.getPhase<ColorSelectionPhase>();
+    uint16_t savedBaseHue = phase->getBaseHue();
+
+    // Rotate coarse cursor away from 0 so we verify both _baseHue and non-zero _coarseIndex persist
+    simulateRotation(game, TEST_COARSE_ROTATE_FIVE);
     int savedCoarseIndex = phase->getCoarseIndex();
+    TEST_ASSERT_EQUAL_INT(TEST_COARSE_ROTATE_FIVE, savedCoarseIndex);
 
     // Enter FINE and move cursor away from midpoint
     simulateButtonPress(game, ButtonAction::SELECT);
     simulateRotation(game, TEST_FINE_ROTATE_UP);
     TEST_ASSERT_EQUAL_INT(static_cast<int>(ColorSelectionPhase::Stage::FINE), static_cast<int>(phase->getStage()));
 
-    // CLEAR backs out to COARSE preserving coarse index
+    // CLEAR backs out to COARSE preserving both _baseHue and _coarseIndex
     simulateButtonPress(game, ButtonAction::CLEAR);
     TEST_ASSERT_EQUAL_PTR(phase, game.currentPhase);
     TEST_ASSERT_EQUAL_INT(static_cast<int>(ColorSelectionPhase::Stage::COARSE), static_cast<int>(phase->getStage()));
+    TEST_ASSERT_EQUAL_UINT16(savedBaseHue, phase->getBaseHue());
     TEST_ASSERT_EQUAL_INT(savedCoarseIndex, phase->getCoarseIndex());
+    TEST_ASSERT_EQUAL_UINT16(savedBaseHue, game.grid.captured_coarseBaseHue);
+    TEST_ASSERT_EQUAL_INT(savedCoarseIndex, game.grid.captured_coarseCursorIndex);
     TEST_ASSERT_FALSE(game.state.prospectiveFirstHue.has_value());
     TEST_ASSERT_EQUAL_STRING("Starting Color", game.textDisplay.captured_colorSelectionTitle.c_str());
 
@@ -206,30 +241,45 @@ void test_ColorSelection_IgnoredButtons() {
     TEST_ASSERT_FALSE(game.state.prospectiveFirstHue.has_value());
 }
 
-// Verifies fine-tuning near hue 0 wraps cleanly modulo 65536 and never produces
-// TextDisplayV2's 0xFFFF white sentinel across every coarse/fine combination.
+// Verifies coarse/fine hue wraparound modulo 65536 and that sanitizePlayerHue() prevents
+// TextDisplayV2's 0xFFFF white sentinel from ever being produced, including when a random
+// baseHue + coarse/fine offset lands exactly on 0xFFFF.
 void test_ColorSelection_HueWrapAndSentinelSafety() {
+    // Direct helper verification: 0xFFFF sanitizes to 0, non-sentinel passes through
+    TEST_ASSERT_EQUAL_UINT16(TEST_ZERO_HUE, sanitizePlayerHue(TEST_WHITE_SENTINEL_HUE));
+    TEST_ASSERT_EQUAL_UINT16(TEST_NON_SENTINEL_HUE, sanitizePlayerHue(TEST_NON_SENTINEL_HUE));
+    TEST_ASSERT_EQUAL_UINT16(TEST_MIN_FINE_OFFSET_FROM_ZERO, colorWheelFineHue(TEST_ZERO_HUE, TEST_INDEX_ZERO));
+
+    // Exact sentinel collision via coarse offset and fine offset both sanitize to 0
+    uint16_t rawCoarseCollision = colorWheelCoarseHue(TEST_BASE_HUE_COARSE_SENTINEL_COLLISION, TEST_INDEX_ONE);
+    TEST_ASSERT_EQUAL_UINT16(TEST_WHITE_SENTINEL_HUE, rawCoarseCollision);
+    TEST_ASSERT_EQUAL_UINT16(TEST_ZERO_HUE, sanitizePlayerHue(rawCoarseCollision));
+
+    uint16_t rawFineCollision = colorWheelFineHue(TEST_CENTER_HUE_FINE_SENTINEL_COLLISION, TEST_FINE_INDEX_ONE_ABOVE_MIDPOINT);
+    TEST_ASSERT_EQUAL_UINT16(TEST_WHITE_SENTINEL_HUE, rawFineCollision);
+    TEST_ASSERT_EQUAL_UINT16(TEST_ZERO_HUE, sanitizePlayerHue(rawFineCollision));
+
+    // Phase-level wraparound & sentinel safety across coarse and fine positions
     Game game;
     setup_and_transition_to_color_selection(game);
 
     ColorSelectionPhase* phase = game.getPhase<ColorSelectionPhase>();
+    uint16_t initialCoarseHue = phase->getCoarseHue();
 
-    // Navigate coarse cursor to index 0 (hue 0)
-    simulateRotation(game, -phase->getCoarseIndex());
-    TEST_ASSERT_EQUAL_INT(TEST_INDEX_ZERO, phase->getCoarseIndex());
-    TEST_ASSERT_EQUAL_UINT16(TEST_ZERO_HUE, phase->getCoarseHue());
-
-    // Enter FINE stage and step down to minimum index (0 -> -8 * 256 == -2048 mod 65536 == 63488)
+    // Enter FINE stage and step down to minimum index (0 -> -8 * 256 mod 65536)
     simulateButtonPress(game, ButtonAction::SELECT);
     simulateRotation(game, -COLOR_WHEEL_FINE_MIDPOINT);
     TEST_ASSERT_EQUAL_INT(TEST_INDEX_ZERO, phase->getFineIndex());
-    TEST_ASSERT_EQUAL_UINT16(TEST_MIN_FINE_OFFSET_FROM_ZERO, phase->getCurrentHue());
+    uint16_t expectedMinFine = sanitizePlayerHue(
+        static_cast<uint16_t>((static_cast<uint32_t>(initialCoarseHue) + HUE_MAX_16BIT - TEST_FINE_MAX_NEGATIVE_OFFSET) % HUE_MAX_16BIT));
+    TEST_ASSERT_EQUAL_UINT16(expectedMinFine, phase->getCurrentHue());
     TEST_ASSERT_NOT_EQUAL(TEST_WHITE_SENTINEL_HUE, phase->getCurrentHue());
 
-    // Sweep all 16 fine positions at coarse index 31 (highest coarse hue = 63488)
+    // Sweep all 16 fine positions at coarse index 31
     simulateButtonPress(game, ButtonAction::CLEAR);
     simulateRotation(game, TEST_STEP_NEG_ONE);
     TEST_ASSERT_EQUAL_INT(TEST_INDEX_MAX_COARSE, phase->getCoarseIndex());
+    TEST_ASSERT_NOT_EQUAL(TEST_WHITE_SENTINEL_HUE, phase->getCoarseHue());
     simulateButtonPress(game, ButtonAction::SELECT);
     simulateRotation(game, -COLOR_WHEEL_FINE_MIDPOINT);
     for (int i = TEST_INDEX_ZERO; i < COLOR_WHEEL_FINE_STEPS; ++i) {

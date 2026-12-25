@@ -177,23 +177,23 @@ void LedProgressGrid::setColorWheelPixel(int row, int col, uint16_t hue, bool is
   _pixels.setPixelColor(get_pixel_index(row, col), getCompensatedColor(hue, baseBrightness));
 }
 
-void LedProgressGrid::drawCoarsePerimeter(int cursorIndex) {
+void LedProgressGrid::drawCoarsePerimeter(uint16_t baseHue, int cursorIndex) {
   int idx = 0;
   // Top edge: (0, 0..9)
   for (int col = 0; col < GRID_COLS; ++col, ++idx) {
-    setColorWheelPixel(0, col, colorWheelCoarseHue(idx), idx == cursorIndex);
+    setColorWheelPixel(0, col, colorWheelCoarseHue(baseHue, idx), idx == cursorIndex);
   }
   // Right edge: (1..7, 9)
   for (int row = 1; row < GRID_ROWS; ++row, ++idx) {
-    setColorWheelPixel(row, GRID_COLS - 1, colorWheelCoarseHue(idx), idx == cursorIndex);
+    setColorWheelPixel(row, GRID_COLS - 1, colorWheelCoarseHue(baseHue, idx), idx == cursorIndex);
   }
   // Bottom edge: (7, 8..0)
   for (int col = GRID_COLS - 2; col >= 0; --col, ++idx) {
-    setColorWheelPixel(GRID_ROWS - 1, col, colorWheelCoarseHue(idx), idx == cursorIndex);
+    setColorWheelPixel(GRID_ROWS - 1, col, colorWheelCoarseHue(baseHue, idx), idx == cursorIndex);
   }
   // Left edge: (6..1, 0)
   for (int row = GRID_ROWS - 2; row >= 1; --row, ++idx) {
-    setColorWheelPixel(row, 0, colorWheelCoarseHue(idx), idx == cursorIndex);
+    setColorWheelPixel(row, 0, colorWheelCoarseHue(baseHue, idx), idx == cursorIndex);
   }
 }
 
@@ -222,7 +222,7 @@ void LedProgressGrid::fillColorWheelSwatch(uint16_t hue) {
   }
 }
 
-void LedProgressGrid::displayColorWheelCoarse(int cursorIndex) {
+void LedProgressGrid::displayColorWheelCoarse(uint16_t baseHue, int cursorIndex) {
   if (cursorIndex < 0) cursorIndex = 0;
   if (cursorIndex >= COLOR_WHEEL_COARSE_STEPS) cursorIndex = COLOR_WHEEL_COARSE_STEPS - 1;
 
@@ -230,14 +230,15 @@ void LedProgressGrid::displayColorWheelCoarse(int cursorIndex) {
 
   State wheelState;
   wheelState.mode = DisplayMode::COLOR_WHEEL_COARSE;
+  wheelState.anchorHue = baseHue;
   wheelState.cursorIndex = cursorIndex;
   wheelState.isBlinkOn = _isBlinkOn;
   wheelState.isDirty = false;
   if (!shouldRefresh(wheelState)) return;
 
   _pixels.clear();
-  drawCoarsePerimeter(cursorIndex);
-  fillColorWheelSwatch(colorWheelCoarseHue(cursorIndex));
+  drawCoarsePerimeter(baseHue, cursorIndex);
+  fillColorWheelSwatch(colorWheelCoarseHue(baseHue, cursorIndex));
   showNeoPixels(_pixels);
 }
 
@@ -249,7 +250,7 @@ void LedProgressGrid::displayColorWheelFine(uint16_t centerHue, int cursorIndex)
 
   State wheelState;
   wheelState.mode = DisplayMode::COLOR_WHEEL_FINE;
-  wheelState.centerHue = centerHue;
+  wheelState.anchorHue = centerHue;
   wheelState.cursorIndex = cursorIndex;
   wheelState.isBlinkOn = _isBlinkOn;
   wheelState.isDirty = false;
