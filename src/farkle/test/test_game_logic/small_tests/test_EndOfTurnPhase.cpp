@@ -74,8 +74,12 @@ void test_EndOfTurnPhase_RotationAdvance() {
     TEST_ASSERT_EQUAL_INT(1, game.state.currentPlayerIndex);
 }
 
-// Verifies that the phase properly waits and automatically advances after timeout
+// Verifies that the phase properly waits and automatically advances after 3-second timeout
 void test_EndOfTurnPhase_WaitWithoutInput() {
+    const unsigned long STEP_MS = 100;
+    const int STEPS_BEFORE_TIMEOUT = 25; // 2.5 seconds
+    const int STEPS_PAST_TIMEOUT = 10;   // +1.0 second (3.5 seconds total)
+
     Game game;
     setupGameWithPlayers(game, 4);
     game.state.atRiskScore = 0;
@@ -84,18 +88,18 @@ void test_EndOfTurnPhase_WaitWithoutInput() {
 
     int initialPlayerIndex = game.state.currentPlayerIndex;
 
-    // Simulate 4 seconds (400 calls of simulateNoAction which advances by 10ms each, wait we can just pass time directly)
-    for (int i = 0; i < 40; i++) {
-        simulateNoAction(game, 100);
+    // Simulate 2.5 seconds
+    for (int i = 0; i < STEPS_BEFORE_TIMEOUT; i++) {
+        simulateNoAction(game, STEP_MS);
     }
 
-    // Should still be in EndOfTurnPhase after 4 seconds
+    // Should still be in EndOfTurnPhase after 2.5 seconds
     TEST_ASSERT_EQUAL_PTR(game.getPhase<EndOfTurnPhase>(), game.currentPhase);
     TEST_ASSERT_EQUAL_INT(initialPlayerIndex, game.state.currentPlayerIndex);
 
-    // Simulate 2 more seconds (total 6 seconds)
-    for (int i = 0; i < 20; i++) {
-        simulateNoAction(game, 100);
+    // Simulate 1 more second (total 3.5 seconds)
+    for (int i = 0; i < STEPS_PAST_TIMEOUT; i++) {
+        simulateNoAction(game, STEP_MS);
     }
 
     // Should have transitioned to WaitingPhase and advanced player index

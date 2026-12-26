@@ -165,8 +165,8 @@ void test_FullGame_AutoAdvanceTurn() {
             simulateNoAction(game);
         }
 
-        // Instead of pressing a button, wait for 5.1 seconds to auto advance
-        for (int i = 0; i < 51; i++) {
+        // Instead of pressing a button, wait for 3.1 seconds to auto advance
+        for (int i = 0; i < 31; i++) {
             simulateNoAction(game, 100);
         }
 
