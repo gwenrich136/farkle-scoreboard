@@ -130,7 +130,7 @@ We will structure our tests into three tiers based on scope and complexity. This
     *   **`test_EndOfTurnPhase_RotationAdvance`:** Verifies that a rotation advances the turn and transitions to WaitingPhase.
     *   **`test_EndOfTurnPhase_FinalRoundTrigger`:** Verifies that the phase correctly triggers final round if score condition met.
     *   **`test_EndOfTurnPhase_DisplayClearsAtRisk`:** Verifies that the At-Risk display is cleared when the turn ends.
-    *   **`test_EndOfTurnPhase_WaitWithoutInput`:** Verifies that the phase properly waits and automatically advances after a 5-second timeout.
+    *   **`test_EndOfTurnPhase_WaitWithoutInput`:** Verifies that the phase properly waits and automatically advances after a 3-second timeout.
     *   **`test_EndOfTurnPhase_FinalRoundBellTriggered`:** Verifies that the final round bell plays when the final round is triggered.
 
 *   **`test_TargetScoreSelectionPhase.cpp`**
@@ -169,7 +169,7 @@ We will structure our tests into three tiers based on scope and complexity. This
     *   **`test_BrightnessSettingsPhase_Clamping_Preview_AndSave`**: Verifies brightness clamps to `1–11`, triggers `LedProgressGrid::displayBrightnessPreview()` and scaled `ScoreDisplay` intensity live, clears secondary score displays and `FarkleWarningLights` (from a non-zero sentinel), skips `saveSettings()` when unchanged, applies saved brightness across all 3 lighting components without sending DFPlayer `setVolume()`, and clears the grid on return.
     *   **`test_BrightnessSettingsPhase_CancelReverts`**: Verifies pressing `CLEAR` in `BrightnessSettingsPhase` restores saved brightness across all 3 lighting components without sending `setVolume()`, skips `saveSettings()`, and returns to `SettingsMenuPhase`.
     *   **`test_AnimSpeedSettingsPhase_Options_SaveAndCancel`**: Verifies cycling/clamping across `"Slow"`, `"Normal"`, `"Fast"`, clears the grid (no preview), skips `saveSettings()` when unchanged, saves on `SELECT`, and discards on `CLEAR` when returning to `SettingsMenuPhase`.
-    *   **`test_Settings_AnimationSpeedMultipliers`**: Verifies `BankingPhase`, `FarklingPhase`, and `PenaltyFarklingPhase` drain rates (and both `atRiskScore` and `player.score`) scale by `0.5×` (Slow), `1.0×` (Normal), and `1.5×` (Fast), while `PAIN_DURATION` (5 s) and `EndOfTurnPhase` (5 s) remain unaffected.
+    *   **`test_Settings_AnimationSpeedMultipliers`**: Verifies `BankingPhase`, `FarklingPhase`, and `PenaltyFarklingPhase` drain rates (and both `atRiskScore` and `player.score`) scale by `0.5×` (Slow), `1.0×` (Normal), and `1.5×` (Fast), while `PAIN_DURATION` (5 s) and `EndOfTurnPhase` (3 s) remain unaffected.
     *   **`test_Settings_PreservedAcrossGameReset`**: Verifies `Game::setup()` pushes loaded boot volume and brightness scale to all affected components and `GameState::reset()` preserves `state.settings`.
 
 *   **`test_WaitingPhase.cpp`**
@@ -234,7 +234,7 @@ We will structure our tests into three tiers based on scope and complexity. This
     *   **`test_FullGame_StandardGame`**: Simulates a full game until `PostGamePhase_V1` is reached. Also asserts that `MemoryCard::finalizeGame()` was called, verifying the archive step (copy-mark-delete to `/archive/`) is triggered at game end.
     *   **`test_FullGame_TripleFarkle`:** Verifies the triple farkle penalty and reset behavior.
     *   **`test_FullGame_TripleFarkle_ScoreLessThanPenalty`:** Verifies that player score does not go negative when triple farkled.
-    *   **`test_FullGame_AutoAdvanceTurn`:** Verifies that a full game can be completed solely via the 5-second automatic timeout for turn advancement.
+    *   **`test_FullGame_AutoAdvanceTurn`:** Verifies that a full game can be completed solely via the 3-second automatic timeout for turn advancement.
     *   **`test_FullGame_FinalRoundBlinking`**: Verifies that the Competition Score display begins blinking as soon as the final round is triggered and remains blinking until the game ends.
     *   **`test_FullGame_ScoreToggle`**: Verifies a full game loop incorporating the Total Score Toggle functionality, ensuring the display reads differently based on the switch state.
     *   **`test_PostGame_FinalizeCalledOnce`**: Verifies that `MemoryCard::finalizeGame()` is called exactly once when the game ends, even when `PostGamePhase_V1::update()` is called multiple times in the frozen state. Also asserts the correct sequence: final round triggered → last player takes turn → WaitingPhase detects win on next entry.

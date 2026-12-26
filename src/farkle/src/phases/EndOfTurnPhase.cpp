@@ -2,6 +2,8 @@
 #include "Game.h"
 #include <assert.h>
 
+#define END_OF_TURN_TIMEOUT_MS 3000
+
 void EndOfTurnPhase::onEnter(Game& game, GameState& state) {
     // Phase starts when animation is over.
     // Assert that the animation phase cleaned up the atRiskScore
@@ -14,7 +16,7 @@ GamePhase* EndOfTurnPhase::update(Game& game, GameState& state, GameInput input,
     m_elapsedTime += deltaTime;
 
     // Wait for user dismissal (any button press, or scroll) or timeout
-    if (input.action != ButtonAction::NONE || input.rotationDelta != 0 || m_elapsedTime >= 5000) {
+    if (input.action != ButtonAction::NONE || input.rotationDelta != 0 || m_elapsedTime >= END_OF_TURN_TIMEOUT_MS) {
         // Check for Final Round Trigger
         if (!state.finalRoundTriggered && state.players[state.currentPlayerIndex].score >= state.targetScore) {
             state.finalRoundTriggered = true;

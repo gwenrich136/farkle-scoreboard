@@ -50,7 +50,7 @@
 #define SETTINGS_TEST_CUSTOM_BRIGHTNESS_SCALE (5.0f / static_cast<float>(SETTINGS_BRIGHTNESS_MAX))
 #define SETTINGS_TEST_ONE_PLAYER 1
 #define SETTINGS_TEST_TWO_FARKLES 2
-#define SETTINGS_TEST_EOT_WAIT_4990MS 4990
+#define SETTINGS_TEST_EOT_WAIT_2990MS 2990
 #define SETTINGS_TEST_EOT_WAIT_20MS 20
 #define SETTINGS_TEST_FARKLE_LIGHTS_OFF_STATE 0
 #define SETTINGS_TEST_FARKLE_LIGHTS_SENTINEL_STATE 99
@@ -353,7 +353,7 @@ static void assertFarklingAfter400Ms(AnimationSpeed speed, int expectedAtRisk) {
 }
 
 // Verifies BankingPhase, FarklingPhase, and PenaltyFarklingPhase Stage 2 drain speeds
-// scale by 0.5x / 1.0x / 1.5x while PAIN_DURATION (5s) and EndOfTurnPhase (5s) remain fixed.
+// scale by 0.5x / 1.0x / 1.5x while PAIN_DURATION (5s) and EndOfTurnPhase (3s) remain fixed.
 void test_Settings_AnimationSpeedMultipliers() {
     // 1. BankingPhase (base 0.5 pts/ms)
     assertBankingAfterOneSecond(AnimationSpeed::SLOW, SETTINGS_TEST_BANKED_SLOW_AFTER_1S, SETTINGS_TEST_BANK_AT_RISK_SLOW_AFTER_1S);
@@ -402,14 +402,14 @@ void test_Settings_AnimationSpeedMultipliers() {
         TEST_ASSERT_EQUAL_INT(expectedScores[i], game.state.players[0].score);
     }
 
-    // 4. EndOfTurnPhase timeout remains fixed at 5000ms even at FAST speed
+    // 4. EndOfTurnPhase timeout remains fixed at 3000ms even at FAST speed
     Game eotGame;
     setupGameWithPlayers(eotGame, SETTINGS_TEST_ONE_PLAYER);
     eotGame.state.settings.animSpeed = AnimationSpeed::FAST;
     eotGame.currentPhase = eotGame.getPhase<EndOfTurnPhase>();
     eotGame.currentPhase->onEnter(eotGame, eotGame.state);
 
-    simulateNoAction(eotGame, SETTINGS_TEST_EOT_WAIT_4990MS);
+    simulateNoAction(eotGame, SETTINGS_TEST_EOT_WAIT_2990MS);
     TEST_ASSERT_EQUAL_PTR(eotGame.getPhase<EndOfTurnPhase>(), eotGame.currentPhase);
     simulateNoAction(eotGame, SETTINGS_TEST_EOT_WAIT_20MS);
     TEST_ASSERT_EQUAL_PTR(eotGame.getPhase<WaitingPhase>(), eotGame.currentPhase);
