@@ -99,9 +99,30 @@ void test_TargetScoreSelection_Transition() {
     TEST_ASSERT_TRUE(game.grid.colorWheelCoarse_called);
 }
 
+#define TARGET_SCORE_DECREMENT_CLICKS 5
+#define TARGET_SCORE_MODIFIED 5000
+
+// Verifies that pressing CLEAR resets the modified target score to default and returns to StartupPhase.
+void test_TargetScoreSelection_ClearReturnsToStartup() {
+    Game game;
+    setup_and_transition_to_target_score_selection(game);
+
+    for (int i = 0; i < TARGET_SCORE_DECREMENT_CLICKS; ++i) {
+        simulateRotation(game, -1);
+    }
+    TEST_ASSERT_EQUAL_INT(TARGET_SCORE_MODIFIED, game.state.targetScore);
+
+    simulateButtonPress(game, ButtonAction::CLEAR);
+
+    TEST_ASSERT_EQUAL_PTR(game.getPhase<StartupPhase>(), game.currentPhase);
+    TEST_ASSERT_EQUAL_INT(DEFAULT_TARGET_SCORE, game.state.targetScore);
+    TEST_ASSERT_EQUAL_STRING("Farkle!", game.textDisplay.captured_title.c_str());
+}
+
 void run_target_score_selection_phase_tests() {
     RUN_TEST(test_TargetScoreSelection_InitialState);
     RUN_TEST(test_TargetScoreSelection_Adjustment);
     RUN_TEST(test_TargetScoreSelection_Clamping);
     RUN_TEST(test_TargetScoreSelection_Transition);
+    RUN_TEST(test_TargetScoreSelection_ClearReturnsToStartup);
 }

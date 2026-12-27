@@ -31,33 +31,54 @@ void tearDown(void) {
     delete controlPad;
 }
 
+#define BUS_STATE_NONE 0
+#define BUS_STATE_CLEAR 1
+#define BUS_STATE_FARKLE 2
+#define BUS_STATE_BANK 4
+#define BUS_STATE_UNDO 5
+#define DEBOUNCE_JUST_UNDER_MS 49
+#define DEBOUNCE_COMPLETE_DELTA_MS 2
+#define DEBOUNCE_SETTLE_MS (DEBOUNCE_DELAY + 1)
+#define CLEAR_SHORT_HOLD_MS 500
+#define CLEAR_JUST_UNDER_HOLD_MS (CLEAR_HOLD_DURATION_MS - 1)
+#define CLEAR_HOLD_EXTRA_MS 200
+#define NO_ROTATION_DELTA 0
+
+// Verifies that the 3-bit bus enforces the 50ms stability window before emitting CLEAR (on release) or FARKLE (on press).
 void test_bus_stability_check(void) {
-    // 1. Set Bus to 1 (CLEAR)
-    setMockBusState(1);
+    // 1. Set Bus to CLEAR
+    setMockBusState(BUS_STATE_CLEAR);
 
     // 2. Read immediately -> Should be NONE (unstable)
     GameInput input = controlPad->read();
     TEST_ASSERT_EQUAL(ButtonAction::NONE, input.action);
 
     // 3. Advance time by 49ms -> Still NONE
-    advance_millis(49);
+    advance_millis(DEBOUNCE_JUST_UNDER_MS);
     input = controlPad->read();
     TEST_ASSERT_EQUAL(ButtonAction::NONE, input.action);
 
-    // 4. Advance time by 2ms (total 51ms) -> Should be CLEAR
-    advance_millis(2);
+    // 4. Advance time by 2ms (total 51ms) -> CLEAR is now armed (release-edge), emits NONE while held
+    advance_millis(DEBOUNCE_COMPLETE_DELTA_MS);
+    input = controlPad->read();
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, input.action);
+
+    // 5. Release CLEAR -> debounce -> emits CLEAR on release edge
+    setMockBusState(BUS_STATE_NONE);
+    controlPad->read();
+    advance_millis(DEBOUNCE_SETTLE_MS);
     input = controlPad->read();
     TEST_ASSERT_EQUAL(ButtonAction::CLEAR, input.action);
 
-    // 5. Change Bus to 2 (FARKLE)
-    setMockBusState(2);
+    // 6. Change Bus to FARKLE
+    setMockBusState(BUS_STATE_FARKLE);
 
-    // 6. Read immediately -> Should be NONE (unstable)
+    // 7. Read immediately -> Should be NONE (unstable)
     input = controlPad->read();
     TEST_ASSERT_EQUAL(ButtonAction::NONE, input.action);
 
-    // 7. Advance 51ms -> FARKLE
-    advance_millis(51);
+    // 8. Advance 51ms -> FARKLE fires on leading edge
+    advance_millis(DEBOUNCE_SETTLE_MS);
     input = controlPad->read();
     TEST_ASSERT_EQUAL(ButtonAction::FARKLE, input.action);
 }
@@ -162,6 +183,93 @@ void test_encoder_accumulation(void) {
     TEST_ASSERT_EQUAL(0, input.rotationDelta);
 }
 
+// Verifies that holding CLEAR for < 2000ms emits NONE while held (suppressing rotation)
+// and emits ButtonAction::CLEAR once when released back to NONE.
+void test_clear_short_press_fires_on_release(void) {
+    setMockBusState(BUS_STATE_CLEAR);
+    controlPad->read();
+    advance_millis(DEBOUNCE_SETTLE_MS);
+    GameInput input = controlPad->read();
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, input.action);
+
+    // Generate a CW encoder tick while CLEAR is held
+    setMockPinState(ENCODER_PIN_A, LOW); triggerInterrupt(ENCODER_PIN_A);
+    setMockPinState(ENCODER_PIN_B, LOW); triggerInterrupt(ENCODER_PIN_B);
+    setMockPinState(ENCODER_PIN_A, HIGH); triggerInterrupt(ENCODER_PIN_A);
+    setMockPinState(ENCODER_PIN_B, HIGH); triggerInterrupt(ENCODER_PIN_B);
+
+    advance_millis(CLEAR_SHORT_HOLD_MS);
+    input = controlPad->read();
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, input.action);
+    TEST_ASSERT_EQUAL(NO_ROTATION_DELTA, input.rotationDelta);
+
+    // Release CLEAR -> fires once on release edge
+    setMockBusState(BUS_STATE_NONE);
+    controlPad->read();
+    advance_millis(DEBOUNCE_SETTLE_MS);
+    input = controlPad->read();
+    TEST_ASSERT_EQUAL(ButtonAction::CLEAR, input.action);
+
+    // Next frame returns to NONE
+    input = controlPad->read();
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, input.action);
+}
+
+// Verifies that holding CLEAR for >= 2000ms emits MAIN_MENU immediately at the threshold
+// exactly once and suppresses short CLEAR on subsequent release.
+void test_clear_long_hold_fires_main_menu(void) {
+    setMockBusState(BUS_STATE_CLEAR);
+    controlPad->read();
+    advance_millis(DEBOUNCE_SETTLE_MS);
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, controlPad->read().action);
+
+    // Just under threshold -> still NONE
+    advance_millis(CLEAR_JUST_UNDER_HOLD_MS);
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, controlPad->read().action);
+
+    // Reach threshold -> MAIN_MENU fires immediately
+    advance_millis(1);
+    TEST_ASSERT_EQUAL(ButtonAction::MAIN_MENU, controlPad->read().action);
+
+    // Staying held -> does not repeat
+    advance_millis(CLEAR_HOLD_EXTRA_MS);
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, controlPad->read().action);
+
+    // Releasing after hold -> does NOT fire short CLEAR
+    setMockBusState(BUS_STATE_NONE);
+    controlPad->read();
+    advance_millis(DEBOUNCE_SETTLE_MS);
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, controlPad->read().action);
+}
+
+// Verifies that transitioning CLEAR -> UNDO cancels the pending short CLEAR, and
+// transitioning UNDO -> CLEAR -> NONE (lifting BANK slightly before CLEAR) emits no stray CLEAR.
+void test_clear_undo_chord_cancels_spurious_clear(void) {
+    // Start pressing CLEAR slightly before BANK
+    setMockBusState(BUS_STATE_CLEAR);
+    controlPad->read();
+    advance_millis(DEBOUNCE_SETTLE_MS);
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, controlPad->read().action);
+
+    // Complete UNDO chord (BANK + CLEAR)
+    setMockBusState(BUS_STATE_UNDO);
+    controlPad->read();
+    advance_millis(DEBOUNCE_SETTLE_MS);
+    TEST_ASSERT_EQUAL(ButtonAction::UNDO, controlPad->read().action);
+
+    // Lift BANK slightly before CLEAR -> bus briefly settles at CLEAR
+    setMockBusState(BUS_STATE_CLEAR);
+    controlPad->read();
+    advance_millis(DEBOUNCE_SETTLE_MS);
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, controlPad->read().action);
+
+    // Release CLEAR -> must NOT emit stray CLEAR
+    setMockBusState(BUS_STATE_NONE);
+    controlPad->read();
+    advance_millis(DEBOUNCE_SETTLE_MS);
+    TEST_ASSERT_EQUAL(ButtonAction::NONE, controlPad->read().action);
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_bus_stability_check);
@@ -169,5 +277,8 @@ int main(int argc, char **argv) {
     RUN_TEST(test_input_priority);
     RUN_TEST(test_no_auto_repeat);
     RUN_TEST(test_encoder_accumulation);
+    RUN_TEST(test_clear_short_press_fires_on_release);
+    RUN_TEST(test_clear_long_hold_fires_main_menu);
+    RUN_TEST(test_clear_undo_chord_cancels_spurious_clear);
     return UNITY_END();
 }

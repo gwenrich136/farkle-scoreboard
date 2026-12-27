@@ -92,6 +92,15 @@ void Game::addPlayer(const char* name) {
     grid.addPlayer(hue);
 }
 
+bool Game::removeLastPlayer() {
+    if (state.players.empty()) {
+        return false;
+    }
+    state.players.pop_back();
+    grid.removeLastPlayer();
+    return true;
+}
+
 bool Game::canAddPlayer() {
     return !grid.isMaxPlayersReached();
 }
@@ -103,6 +112,14 @@ void Game::resetGame() {
     scoreDisplay.clear(ScoreDisplay::DisplayType::AT_RISK_SCORE);
     scoreDisplay.clear(ScoreDisplay::DisplayType::CURRENT_PLAYER_SCORE);
     scoreDisplay.clear(ScoreDisplay::DisplayType::COMPETITION_SCORE);
+}
+
+GamePhase* Game::returnToMainMenu() {
+    soundPlayer.stop();
+    applySettings(state.settings);
+    phasePool.settingsMenu.resetSelection();
+    resetGame();
+    return getPhase<StartupPhase>();
 }
 
 void Game::resumeGameDisplays() {

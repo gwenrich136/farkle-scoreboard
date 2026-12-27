@@ -13,7 +13,7 @@ void FarklingPhase::onEnter(Game& game, GameState& state) {
     }
 }
 
-GamePhase* FarklingPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* FarklingPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     // 1. Perform Animation
     if (state.atRiskScore > 0) {
         float speed = FARKLE_DRAIN_SPEED * state.settings.getAnimationSpeedMultiplier();

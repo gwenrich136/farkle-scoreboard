@@ -58,8 +58,10 @@ public:
     }
 
     void addPlayer(const char* name);
+    bool removeLastPlayer();
     bool canAddPlayer();
     void resetGame();
+    GamePhase* returnToMainMenu();
     void resumeGameDisplays();
     void setTargetScore(int target);
     void applySettings(const Settings& settings);

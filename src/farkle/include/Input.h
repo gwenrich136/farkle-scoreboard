@@ -10,7 +10,8 @@ enum class ButtonAction {
   PLUS_50,
   PLUS_100,
   PLUS_500,
-  UNDO
+  UNDO,
+  MAIN_MENU
 };
 
 enum class ScoreDisplayMode { BANKED, PENDING };

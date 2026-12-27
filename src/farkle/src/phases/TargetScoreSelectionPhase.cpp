@@ -6,10 +6,15 @@ void TargetScoreSelectionPhase::onEnter(Game& game, GameState& state) {
     // Default is usually 10,000, which is set in GameState constructor or reset.
 }
 
-GamePhase* TargetScoreSelectionPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* TargetScoreSelectionPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (input.action == ButtonAction::SELECT) {
         game.setTargetScore(state.targetScore);
         return game.getPhase<ColorSelectionPhase>();
+    }
+
+    if (input.action == ButtonAction::CLEAR) {
+        game.resetGame();
+        return game.getPhase<StartupPhase>();
     }
 
     // Input Priority: Only process rotation if no digital action occurred

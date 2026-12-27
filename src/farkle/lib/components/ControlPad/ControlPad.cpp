@@ -25,6 +25,11 @@ ControlPad::ControlPad() {
   _selectButtonState = HIGH;
   _lastSelectButtonState = HIGH;
   _lastSelectDebounceTime = 0;
+
+  _clearPressed = false;
+  _clearHoldFired = false;
+  _suppressClearUntilIdle = false;
+  _clearPressStartTime = 0;
 }
 
 void ControlPad::begin() {
@@ -154,6 +159,48 @@ ButtonAction ControlPad::applyAutoRepeatFilter(ButtonAction currentAction) {
     return currentAction;
 }
 
+ButtonAction ControlPad::processClearHold(ButtonAction rawAction, bool& suppressRotation) {
+    if (rawAction == ButtonAction::CLEAR) {
+        suppressRotation = true;
+        if (_suppressClearUntilIdle) {
+            return ButtonAction::NONE;
+        }
+        if (!_clearPressed) {
+            _clearPressed = true;
+            _clearHoldFired = false;
+            _clearPressStartTime = millis();
+            return ButtonAction::NONE;
+        }
+        if (!_clearHoldFired && (millis() - _clearPressStartTime) >= CLEAR_HOLD_DURATION_MS) {
+            _clearHoldFired = true;
+            return ButtonAction::MAIN_MENU;
+        }
+        return ButtonAction::NONE;
+    }
+
+    if (rawAction == ButtonAction::NONE) {
+        _suppressClearUntilIdle = false;
+        if (_clearPressed) {
+            bool emitShortClear = !_clearHoldFired;
+            _clearPressed = false;
+            _clearHoldFired = false;
+            if (emitShortClear) {
+                suppressRotation = true;
+                return ButtonAction::CLEAR;
+            }
+        }
+        return ButtonAction::NONE;
+    }
+
+    // Any other active button (e.g., UNDO chord or SELECT) cancels a pending CLEAR
+    // and suppresses CLEAR re-arming until the controls return to NONE.
+    _clearPressed = false;
+    _clearHoldFired = false;
+    _suppressClearUntilIdle = true;
+    suppressRotation = true;
+    return rawAction;
+}
+
 GameInput ControlPad::read() {
     GameInput input;
     input.action = ButtonAction::NONE;
@@ -162,23 +209,31 @@ GameInput ControlPad::read() {
     input.scoreDisplayMode = readScoreDisplayMode();
 
     // 1. Check Select Button Priority
-    input.action = checkSelectInput();
+    ButtonAction rawAction = checkSelectInput();
 
     // 2. Check Bus Input (if no select action)
-    if (input.action == ButtonAction::NONE) {
-        input.action = checkBusInput();
+    if (rawAction == ButtonAction::NONE) {
+        rawAction = checkBusInput();
     }
 
-    // 3. Process Action or Rotation
-    if (input.action != ButtonAction::NONE) {
+    // 3. Handle dual-function CLEAR (release-edge short CLEAR, 2s hold MAIN_MENU)
+    bool suppressRotation = false;
+    input.action = processClearHold(rawAction, suppressRotation);
+
+    // 4. Process Action or Rotation
+    if (suppressRotation) {
         // Suppress rotation and reset delta
         noInterrupts();
         _encoderDelta = 0;
         interrupts();
         input.rotationDelta = 0;
 
-        // Auto-repeat filtering
-        input.action = applyAutoRepeatFilter(input.action);
+        // Auto-repeat filtering applies only to leading-edge non-CLEAR buttons
+        if (rawAction != ButtonAction::CLEAR && rawAction != ButtonAction::NONE) {
+            input.action = applyAutoRepeatFilter(input.action);
+        } else {
+            _lastAction = ButtonAction::NONE;
+        }
     } else {
         // No action, process rotation
         input.rotationDelta = processEncoderRotation();

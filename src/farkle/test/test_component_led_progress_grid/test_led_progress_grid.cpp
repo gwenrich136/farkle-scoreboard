@@ -779,6 +779,37 @@ void test_LedProgressGrid_MixedColorBrightnessCompensation(void) {
                              mockNeoPixelState[LedProgressGrid::get_pixel_index(COMP_PREGAME_PENDING_ROW, COL_0)]);
 }
 
+// Verifies removeLastPlayer() returns false when empty, clears isMaxPlayersReached(),
+// invalidates cached state, and recomputes pre-game row layouts cleanly (2 players -> 1 player).
+void test_LedProgressGrid_RemoveLastPlayer(void) {
+    const uint16_t FIRST_PLAYER_HUE = 0;
+    const uint16_t SECOND_PLAYER_HUE = 20000;
+    const int ONE_PLAYER_ROW_2 = 2;
+    const int TWO_PLAYER_P1_ROW_0 = 0;
+    const int FULL_PLAYER_COUNT = MAX_PLAYERS;
+
+    TEST_ASSERT_FALSE(grid->removeLastPlayer());
+
+    for (int i = 0; i < FULL_PLAYER_COUNT; ++i) {
+        grid->addPlayer(FIRST_PLAYER_HUE);
+    }
+    TEST_ASSERT_TRUE(grid->isMaxPlayersReached());
+    TEST_ASSERT_TRUE(grid->removeLastPlayer());
+    TEST_ASSERT_FALSE(grid->isMaxPlayersReached());
+
+    // Verify pre-game layout transitions from 2 players (P1 on rows 0-2) back to 1 player (P1 on rows 2-5).
+    grid->reset();
+    grid->addPlayer(FIRST_PLAYER_HUE);
+    grid->addPlayer(SECOND_PLAYER_HUE);
+    grid->displayPlayersPregame(std::nullopt);
+    TEST_ASSERT_EQUAL(PIXEL_IS_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(TWO_PLAYER_P1_ROW_0, COL_0)));
+
+    TEST_ASSERT_TRUE(grid->removeLastPlayer());
+    grid->displayPlayersPregame(std::nullopt);
+    TEST_ASSERT_EQUAL(PIXEL_NOT_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(TWO_PLAYER_P1_ROW_0, COL_0)));
+    TEST_ASSERT_EQUAL(PIXEL_IS_SET, mockNeoPixelState.count(LedProgressGrid::get_pixel_index(ONE_PLAYER_ROW_2, COL_0)));
+}
+
 int main(void) {
     UNITY_BEGIN();
     RUN_TEST(test_LedProgressGrid_InitialState);
@@ -799,5 +830,6 @@ int main(void) {
     RUN_TEST(test_LedProgressGrid_ColorWheelFine);
     RUN_TEST(test_LedProgressGrid_ColorWheelEdgeCases);
     RUN_TEST(test_LedProgressGrid_MixedColorBrightnessCompensation);
+    RUN_TEST(test_LedProgressGrid_RemoveLastPlayer);
     return UNITY_END();
 }

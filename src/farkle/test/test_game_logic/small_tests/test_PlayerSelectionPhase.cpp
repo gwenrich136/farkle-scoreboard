@@ -168,6 +168,40 @@ void test_PlayerSelection_AddLastPlayerFallsBack() {
     TEST_ASSERT_EQUAL_STRING("Fred", game.textDisplay.captured_item.c_str());
 }
 
+// Verifies that pressing CLEAR when players are added pops the most recent player from GameState
+// and LedProgressGrid, unreserves them back into MemoryCard, and exits the ROSTER FULL state.
+void test_PlayerSelection_ClearRemovesLastPlayerAndUnreserves() {
+    Game game;
+    setup_and_transition_to_player_selection(game);
+
+    simulateButtonPress(game, ButtonAction::SELECT, MAX_PLAYERS);
+    TEST_ASSERT_EQUAL_INT(MAX_PLAYERS, game.state.players.size());
+    TEST_ASSERT_TRUE(game.grid.isMaxPlayersReached());
+    TEST_ASSERT_EQUAL_STRING("ROSTER FULL", game.textDisplay.captured_message.c_str());
+
+    // Pressing CLEAR pops the 8th player and leaves ROSTER FULL
+    simulateButtonPress(game, ButtonAction::CLEAR);
+    TEST_ASSERT_EQUAL_INT(MAX_PLAYERS - 1, game.state.players.size());
+    TEST_ASSERT_FALSE(game.grid.isMaxPlayersReached());
+    TEST_ASSERT_EQUAL_STRING("Add Player", game.textDisplay.captured_title.c_str());
+
+    // Verify popped player ("Fred") is back in the pool by navigating to end
+    simulateRotation(game, 1);
+    TEST_ASSERT_EQUAL_STRING("Fred", game.textDisplay.captured_item.c_str());
+}
+
+// Verifies that pressing CLEAR with 0 selected players returns to ColorSelectionPhase.
+void test_PlayerSelection_ClearWhenEmptyReturnsToColorSelection() {
+    Game game;
+    setup_and_transition_to_player_selection(game);
+    TEST_ASSERT_EQUAL_INT(0, game.state.players.size());
+
+    simulateButtonPress(game, ButtonAction::CLEAR);
+
+    TEST_ASSERT_EQUAL_PTR(game.getPhase<ColorSelectionPhase>(), game.currentPhase);
+    TEST_ASSERT_EQUAL_STRING("Starting Color", game.textDisplay.captured_colorSelectionTitle.c_str());
+}
+
 void run_player_selection_phase_tests() {
     RUN_TEST(test_PlayerSelection_InitialState);
     RUN_TEST(test_PlayerSelection_Cycling);
@@ -176,4 +210,6 @@ void run_player_selection_phase_tests() {
     RUN_TEST(test_PlayerSelection_TransitionValidation);
     RUN_TEST(test_PlayerSelection_MaxPlayers);
     RUN_TEST(test_PlayerSelection_AddLastPlayerFallsBack);
+    RUN_TEST(test_PlayerSelection_ClearRemovesLastPlayerAndUnreserves);
+    RUN_TEST(test_PlayerSelection_ClearWhenEmptyReturnsToColorSelection);
 }

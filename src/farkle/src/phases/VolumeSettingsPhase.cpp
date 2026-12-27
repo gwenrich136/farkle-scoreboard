@@ -7,7 +7,7 @@ void VolumeSettingsPhase::onEnter(Game& game, GameState& state) {
     _pendingVolume = Settings::clampVolume(state.settings.volume);
 }
 
-GamePhase* VolumeSettingsPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* VolumeSettingsPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (input.action == ButtonAction::SELECT) {
         if (_pendingVolume != state.settings.volume) {
             state.settings.volume = _pendingVolume;

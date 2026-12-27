@@ -10,7 +10,7 @@ void AnimSpeedSettingsPhase::onEnter(Game& game, GameState& state) {
     _pendingAnimSpeed = Settings::clampAnimSpeed(static_cast<int>(state.settings.animSpeed));
 }
 
-GamePhase* AnimSpeedSettingsPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* AnimSpeedSettingsPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (input.action == ButtonAction::SELECT) {
         if (_pendingAnimSpeed != state.settings.animSpeed) {
             state.settings.animSpeed = _pendingAnimSpeed;

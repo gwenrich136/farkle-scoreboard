@@ -70,6 +70,16 @@ void MemoryCard::reservePlayer(char* dest) {
     }
 }
 
+void MemoryCard::unreservePlayer(const char* name) {
+    if (name == nullptr || name[0] == '\0') {
+        return;
+    }
+    _mockPlayers.push_back(name);
+    if (_currentIndex < 0) {
+        _currentIndex = 0;
+    }
+}
+
 void MemoryCard::finalizeSelection() {
     // No-op for mock
 }

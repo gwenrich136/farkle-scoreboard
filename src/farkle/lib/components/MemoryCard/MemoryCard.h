@@ -49,6 +49,7 @@ public:
     const char* getPreviousPlayer();
     const char* getCurrentPlayer();
     void reservePlayer(char* dest);
+    void unreservePlayer(const char* name);
     void finalizeSelection();
 
     // Game Lifecycle Management

@@ -442,6 +442,43 @@ void test_MemoryCard_LoadSettings_CorruptOrOutOfRange() {
     TEST_ASSERT_EQUAL_INT(static_cast<int>(AnimationSpeed::SLOW), static_cast<int>(loaded.animSpeed));
 }
 
+// Verifies unreservePlayer() restores a SELECTED player back to AVAILABLE without incrementing
+// frequency on finalizeSelection(), and safely ignores unknown or non-selected names.
+void test_MemoryCard_UnreservePlayer() {
+    const int NAME_BUF_SIZE = 13;
+    File f = SD.open("players.csv", FILE_WRITE);
+    f.println("Alice,10");
+    f.println("Bob,5");
+    f.close();
+
+    card.beginPlayerSelection();
+    char reserved[NAME_BUF_SIZE];
+    card.reservePlayer(reserved); // Reserves Alice, cursor moves to Bob
+    TEST_ASSERT_EQUAL_STRING("Alice", reserved);
+    TEST_ASSERT_EQUAL_STRING("Bob", card.getCurrentPlayer());
+
+    // Unknown and already-available names must be safe no-ops
+    card.unreservePlayer("NonExistent");
+    card.unreservePlayer("Bob");
+    card.unreservePlayer(nullptr);
+
+    // Unreserve Alice -> Alice is available again and frequency remains 10 on finalize
+    card.unreservePlayer("Alice");
+    TEST_ASSERT_EQUAL_STRING("Alice", card.getPreviousPlayer());
+
+    card.finalizeSelection();
+
+    f = SD.open("players.csv", FILE_READ);
+    std::string l1 = f.readStringUntil('\n');
+    std::string l2 = f.readStringUntil('\n');
+    f.close();
+    if (!l1.empty() && l1.back() == '\r') l1.pop_back();
+    if (!l2.empty() && l2.back() == '\r') l2.pop_back();
+
+    TEST_ASSERT_EQUAL_STRING("Alice,10", l1.c_str());
+    TEST_ASSERT_EQUAL_STRING("Bob,5", l2.c_str());
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_MemoryCard_AutoPopulatesMissingFile);
@@ -457,5 +494,6 @@ int main(int argc, char **argv) {
     RUN_TEST(test_MemoryCard_LoadSettings_MissingCreatesDefaults);
     RUN_TEST(test_MemoryCard_SaveAndLoadSettings_RoundTrip);
     RUN_TEST(test_MemoryCard_LoadSettings_CorruptOrOutOfRange);
+    RUN_TEST(test_MemoryCard_UnreservePlayer);
     return UNITY_END();
 }

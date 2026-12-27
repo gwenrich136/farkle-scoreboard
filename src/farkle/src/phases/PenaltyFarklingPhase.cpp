@@ -20,7 +20,7 @@ void PenaltyFarklingPhase::onEnter(Game& game, GameState& state) {
     state.penaltyAppliedThisTurn = true;
 }
 
-GamePhase* PenaltyFarklingPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* PenaltyFarklingPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     stageTimer += deltaTime;
 
     switch (currentStage) {

@@ -29,7 +29,8 @@ public:
     SettingsMenuPhase() : _selectionIndex(0) {}
     virtual ~SettingsMenuPhase() = default;
     virtual void onEnter(Game& game, GameState& state) override;
-    virtual GamePhase* update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) override;
+    virtual GamePhase* onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) override;
+    void resetSelection() { _selectionIndex = 0; }
 
 protected:
     virtual void updateProgressGrid(const GameState& state, const Displays& displays) override;

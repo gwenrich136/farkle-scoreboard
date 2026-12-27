@@ -103,6 +103,17 @@ int LedProgressGrid::addPlayer(uint16_t hue) {
     return playerIndex;
 }
 
+bool LedProgressGrid::removeLastPlayer() {
+    if (_playerCount <= 0) {
+        return false;
+    }
+
+    _playerCount--;
+    _playerHues[_playerCount] = 0;
+    _lastState.isDirty = true;
+    return true;
+}
+
 bool LedProgressGrid::isMaxPlayersReached() {
     return _playerCount >= MAX_PLAYERS;
 }
