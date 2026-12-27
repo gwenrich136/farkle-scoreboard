@@ -41,7 +41,7 @@ GamePhase* StartupPhase::launchStartNewGame(Game& game, GameState& state) {
     return game.getPhase<TargetScoreSelectionPhase>();
 }
 
-GamePhase* StartupPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* StartupPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (input.action == ButtonAction::SELECT) {
         switch (getSelectedOption()) {
             case StartupOption::RESUME_GAME:

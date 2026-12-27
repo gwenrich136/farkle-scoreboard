@@ -19,6 +19,7 @@
 #include "small_tests/test_TurnRecord.h"
 #include "medium_tests/test_undo.h"
 #include "medium_tests/test_house_rules.h"
+#include "medium_tests/test_main_menu_navigation.h"
 
 void setUp(void) {
     // set up tear down functions that are required by unity
@@ -48,6 +49,7 @@ void test_runner() {
     run_turn_record_tests();
     run_undo_tests();
     run_house_rules_tests();
+    run_main_menu_navigation_tests();
 }
 
 int main() {

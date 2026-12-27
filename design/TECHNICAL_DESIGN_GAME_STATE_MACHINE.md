@@ -82,8 +82,8 @@ The following files will be created or modified to implement the Game State Mach
 *   **`src/farkle/include/Input.h`**
     *   **Why:** Defines the input structures used by the `Game` engine and its phases.
     *   **Implementation Details:**
-        *   `enum ButtonAction { NONE, BANK, FARKLE, CLEAR, SELECT, PLUS_50, PLUS_100, PLUS_500 };`
-        *   `struct GameInput { ButtonAction action; int rotationDelta; };`
+        *   `enum class ButtonAction { NONE, BANK, FARKLE, SELECT, CLEAR, PLUS_50, PLUS_100, PLUS_500, UNDO, MAIN_MENU };`
+        *   `struct GameInput { ButtonAction action; int rotationDelta; ScoreDisplayMode scoreDisplayMode; };`
 
 *   **`src/farkle/include/Displays.h`**
     *   **Why:** To group all display component objects into a single parameter object (struct), simplifying method signatures.
@@ -108,21 +108,24 @@ The following files will be created or modified to implement the Game State Mach
     *   **Implementation Details:**
         *   `struct Player`: Will contain `std::string name;`, `int score;`, `int farkle_count;`, and `uint16_t hue;` (stored as a 0-65535 value for easy color wheel math and unified hardware rendering).
         *   `struct GameState`: Will contain `std::vector<Player> players;`, `int atRiskScore;`, `int currentPlayerIndex;`, `bool finalRoundTriggered = false;`, `int targetScore = 10000;`, `uint32_t scoresVersion`, and `Settings settings;` (global preferences loaded from `/sys/settings.jsn`).
-        *   `void reset()`: Resets all per-game flags, clears the player list, and increments `scoresVersion`. **Preserves `settings`** so global preferences survive new/resumed games.
+        *   `void reset()`: Resets all per-game flags, restores `targetScore` to `DEFAULT_TARGET_SCORE` (`10000`), clears the player list, and increments `scoresVersion`. **Preserves `settings`** so global preferences survive new/resumed games.
         *   **Color Management Utility**: A static or global helper function `uint16_t getNextPlayerHue(int playerCount)` will generate high-contrast "Golden Ratio" hues. This ensures the game engine defines the visual identity, while components handle the conversion to RGB/RGB565.
         *   `void updatePlayerScore(int playerIndex, int newScore)`: Helper to update score and increment `scoresVersion`.
         *   `void addPlayerScore(int playerIndex, int delta)`: Helper to add to score and increment `scoresVersion`.
 
 #### New Files - Phase Interfaces
-*   **`src/farkle/include/GamePhase.h`**
+*   **`src/farkle/include/GamePhase.h`** & **`src/farkle/src/phases/GamePhase.cpp`**
     *   **Why:** Defines the core interfaces for the State pattern. This is the contract all phases must adhere to.
     *   **Implementation Details:**
         *   Forward-declare `class Game;`.
         *   `class GamePhase` will be an abstract base class.
-        *   It will define the pure virtual interface:
+        *   It will define the public interface:
             *   `virtual void onEnter(Game& game, GameState& state) = 0;`
-            *   `virtual GamePhase* update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) = 0;`
+            *   `GamePhase* update(Game& game, GameState& state, GameInput input, unsigned long deltaTime);` — non-virtual **Template Method** (implemented in `GamePhase.cpp`) that intercepts global `ButtonAction::MAIN_MENU` (calling `game.returnToMainMenu()` if `canReturnToMainMenu()` is `true`, or neutralizing `input.action` to `ButtonAction::NONE` otherwise so phases that dismiss on "any button" ignore it) before delegating to `onUpdate()`.
             *   `virtual void display(const GameState& state, const Displays& displays) = 0;` // Renders color-coded UI using state.currentPlayerIndex and grid colors.
+            *   `virtual bool canReturnToMainMenu() const { return true; }` — overridden to `false` by `StartupPhase` (already at root), active animation/transition phases (`BankingPhase`, `FarklingPhase`, `PenaltyFarklingPhase`, `EndOfTurnPhase`), and to `m_finalized` by `PostGamePhase_V1`.
+        *   It will define the protected pure virtual hook:
+            *   `virtual GamePhase* onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) = 0;` — implemented by all concrete phases for their phase-specific logic and transitions.
         *   `class PreGamePhase : public GamePhase` will be an intermediate class.
             *   It will provide a concrete, shared implementation of the `display()` method that ensures `ScoreDisplay` (at-risk and current score) and `FarkleWarningLights` are explicitly cleared/OFF.
             *   It will ensure the `COMPETITION_SCORE` segment of the `ScoreDisplay` always shows `state.targetScore` for persistent goal feedback.
@@ -146,8 +149,10 @@ The following files will be created or modified to implement the Game State Mach
             *   `void applyBrightnessScale(float scale)`: Pushes a brightness multiplier (`0.0f <= scale <= 1.0f`) to `scoreDisplay`, `grid`, and `farkleLights` (`0.0f` turns NeoPixels off / sets MAX7219 minimum duty `0`; `Settings::getBrightnessScale()` yields `[1/11, 1.0f]`). Used both by `applySettings()` and by `BrightnessSettingsPhase` for live brightness previews.
             *   `void setTargetScore(int target)`: Coordinated update that syncs `GameState`, `LedProgressGrid`, and `ScoreDisplay`.
             *   `void addPlayer(const std::string& name)`: Coordinated update that adds a player to `GameState` and calls `grid.addPlayer()` to assign a color.
+            *   `bool removeLastPlayer()`: Coordinated update that pops the most recently added player from `GameState::players` and calls `grid.removeLastPlayer()`. Returns `true` if a player was removed.
             *   `bool canAddPlayer()`: Helper to query the hardware (`grid.isMaxPlayersReached()`).
-            *   `void resetGame()`: Resets the `GameState` and hardware components to a clean state.
+            *   `void resetGame()`: Resets the `GameState` (preserving `settings` and SD files) and hardware components to a clean state.
+            *   `GamePhase* returnToMainMenu()`: Centralized cleanup for `ButtonAction::MAIN_MENU`. Stops any active SFX (`soundPlayer.stop()`), re-applies saved `state.settings` (reverting live Volume/Brightness previews), resets `phasePool.settingsMenu.resetSelection()`, calls `resetGame()`, and returns `getPhase<StartupPhase>()`.
         *   `Game::setup()` will initialize hardware, load global settings via `memoryCard.loadSettings(state.settings)`, apply them (`applyBrightnessScale()` + pass initial volume to `soundPlayer.begin(state.settings.getDfPlayerVolume())` before `SFX_STARTUP` plays), call `resetGame()`, and set the initial state: `currentPhase = &phasePool.startup;`.
         *   `Game::loop()` will be a pure state machine engine, containing no game-specific logic:
             1.  Calculate `deltaTime`.

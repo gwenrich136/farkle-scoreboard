@@ -14,7 +14,7 @@ The `ControlPad` component acts as a unified input manager, abstracting away the
 
 ### API Design
 -   **`ControlPad()`**: Constructor.
--   **`GameInput read()`**: Scans all inputs (Select Button, 3-Bit Bus, and Encoder buffer). Returns a `GameInput` struct containing the current discrete `ButtonAction` (`NONE`, `BANK`, `FARKLE`, `SELECT`, `CLEAR`, `PLUS_50`, `PLUS_100`, `PLUS_500`, `UNDO`), any `rotationDelta` from the encoder, and the `scoreDisplayMode`.
+-   **`GameInput read()`**: Scans all inputs (Select Button, 3-Bit Bus, and Encoder buffer). Returns a `GameInput` struct containing the current discrete `ButtonAction` (`NONE`, `BANK`, `FARKLE`, `SELECT`, `CLEAR`, `PLUS_50`, `PLUS_100`, `PLUS_500`, `UNDO`, `MAIN_MENU`), any `rotationDelta` from the encoder, and the `scoreDisplayMode`.
     -   **Digital Priority**: The independent SELECT button is checked first.
     -   **Single Action per Press**: Discrete buttons return their action only once per distinct press/release cycle (no auto-repeat).
 -   **`bool isToggled()`**: Returns the current state of the latching switch (A3), used for system-wide mode toggles (e.g., "Total Score" view).
@@ -26,6 +26,13 @@ The `ControlPad` component acts as a unified input manager, abstracting away the
     -   The software reads these, inverts them (so pressed = 1), and calculates a 3-bit integer (0-7).
     -   A **50ms stability window** debounces the complete 3-bit value before an action is emitted.
     -   **Ghost Undo**: Pressing Bank (100) and Clear (001) simultaneously produces the bus value 101 (5), which maps to the secret `UNDO` action.
+-   **Dual-Function `CLEAR` (Release-Edge Short Press + 2s Hold `MAIN_MENU`)**:
+    -   All non-`CLEAR` buttons fire immediately on the leading edge once debounced.
+    -   `CLEAR` (`001`) is tracked as a special case using `CLEAR_HOLD_DURATION_MS` (`2000` ms):
+        -   While `CLEAR` is held below 2000ms (starting from idle `NONE`), `read()` emits `NONE` (suppressing encoder rotation while held).
+        -   If `CLEAR` is released back to `NONE` before 2000ms, `read()` emits `ButtonAction::CLEAR` on the release edge.
+        -   If `CLEAR` stays held for `>= 2000ms`, `read()` immediately emits `ButtonAction::MAIN_MENU` once (while still held) and ignores the subsequent release.
+        -   **Chord Safety (`UNDO`):** If the debounced bus transitions directly from `CLEAR` to another active action (e.g., `BANK + CLEAR` = `UNDO`) before release, the pending `CLEAR` press is cancelled without firing `CLEAR`. Likewise, transitioning directly from another active action into `CLEAR` (e.g., releasing `BANK` slightly before `CLEAR` after `UNDO`) does not arm a spurious `CLEAR` press until the bus returns to `NONE`.
 -   **Encoder Rotation (D2, D3)**:
     -   Uses **Interrupts (ISR)** to ensure no pulses are missed during display updates.
     -   Maintains an **Atomic Rotation Buffer** that tracks net displacement (ticks).
@@ -79,6 +86,7 @@ The `LedProgressGrid` component manages an 8x10 (80-LED) NeoPixel grid (8 player
 -   **`int addPlayer(uint16_t hue)`**: Dynamically adds a player to the grid configuration.
     -   Assigns the given `hue` to the new player. The `GameState` is responsible for generating and providing this color.
     -   Returns the `playerIndex` (0-indexed) of the newly added player.
+-   **`bool removeLastPlayer()`**: Removes the most recently added player from the grid configuration (decrementing `_playerCount` if `> 0`, clearing the slot hue, and setting `_lastState.isDirty = true` so the next pre-game render recomputes row layout). Returns `true` if a player was removed, `false` if already empty.
 
 #### Display Modes
 

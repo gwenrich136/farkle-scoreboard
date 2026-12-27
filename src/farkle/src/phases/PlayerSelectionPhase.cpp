@@ -8,7 +8,7 @@ void PlayerSelectionPhase::onEnter(Game& game, GameState& state) {
     m_currentSelection = nullptr;
 }
 
-GamePhase* PlayerSelectionPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* PlayerSelectionPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     // Lazy initialization on first frame
     if (m_currentSelection == nullptr) {
         game.getMemoryCard().beginPlayerSelection();
@@ -39,6 +39,17 @@ GamePhase* PlayerSelectionPhase::update(Game& game, GameState& state, GameInput 
                 // Update current selection to whatever MemoryCard auto-advanced to
                 m_currentSelection = game.getMemoryCard().getCurrentPlayer();
             }
+        }
+    } else if (input.action == ButtonAction::CLEAR) {
+        if (!state.players.empty()) {
+            char removedName[13];
+            strncpy(removedName, state.players.back().name.c_str(), 12);
+            removedName[12] = '\0';
+            game.removeLastPlayer();
+            game.getMemoryCard().unreservePlayer(removedName);
+            m_currentSelection = game.getMemoryCard().getCurrentPlayer();
+        } else {
+            return game.getPhase<ColorSelectionPhase>();
         }
     } else if (input.action == ButtonAction::FARKLE) {
         if (state.players.size() >= 1) {

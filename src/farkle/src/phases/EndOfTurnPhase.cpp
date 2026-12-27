@@ -10,7 +10,7 @@ void EndOfTurnPhase::onEnter(Game& game, GameState& state) {
     m_elapsedTime = 0;
 }
 
-GamePhase* EndOfTurnPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* EndOfTurnPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     m_elapsedTime += deltaTime;
 
     // Wait for user dismissal (any button press, or scroll) or timeout

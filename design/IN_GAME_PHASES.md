@@ -17,7 +17,10 @@ This category handles user input for scoring, provides feedback through animatio
 - All animation phases (`BankingPhase`, `FarklingPhase`, `PenaltyFarklingPhase`) return to `EndOfTurnPhase` after animation completion.
 - `EndOfTurnPhase` returns to `WaitingPhase` after a button press or after 5 seconds of inactivity.
 - `WaitingPhase` transitions to `PostGamePhase_V1` when a player reaches the target score and the final round completes.
-- `PostGamePhase_V1` is the terminal state. On its first `update()`, it calls `MemoryCard::finalizeGame()` to archive the game. It then freezes forever.
+- `PostGamePhase_V1` is the terminal state. On its first `update()`, it calls `MemoryCard::finalizeGame()` to archive the game. Once finalized, holding `CLEAR` (2s) returns to `StartupPhase` via `Game::returnToMainMenu()`.
+- **Main Menu Escape (`MAIN_MENU` / Hold `CLEAR` 2s):**
+  - **Allowed:** `WaitingPhase` (active game stays preserved in `/partial/[ID]/` for `"Resume Game"`, discarding only unbanked `atRiskScore`) and finalized `PostGamePhase_V1`.
+  - **Blocked (Animation & Transition Lock):** `BankingPhase`, `FarklingPhase`, `PenaltyFarklingPhase`, and `EndOfTurnPhase` override `canReturnToMainMenu()` to return `false`.
 
 ## 4. Technical Details
 
@@ -45,7 +48,7 @@ This category handles user input for scoring, provides feedback through animatio
 *   **Implementation Details:**
     0.  **Reset Farkle Count:** The `onEnter()` method resets the current player's `farkle_count` to 0.
     1.  **Sound Effects:** Plays `SFX_BANKING` when entering the phase, and stops it when transitioning to `EndOfTurnPhase`.
-    1.  **Animate Score Transfer:** While `state.atRiskScore > 0`, run the time-based animation logic using `deltaTime` and `SCORE_ANIMATION_SPEED * state.settings.getAnimationSpeedMultiplier()` (`0.5×` Slow, `1.0×` Normal, `1.5×` Fast) to incrementally move points from `state.atRiskScore` to the current player's banked score. Ignore all input during this stage.
+    1.  **Animate Score Transfer:** While `state.atRiskScore > 0`, run the time-based animation logic using `deltaTime` and `SCORE_ANIMATION_SPEED * state.settings.getAnimationSpeedMultiplier()` (`0.5×` Slow, `1.0×` Normal, `1.5×` Fast) to incrementally move points from `state.atRiskScore` to the current player's banked score. Ignore all input during this stage (including `MAIN_MENU` via `canReturnToMainMenu() == false`).
     2.  **Transition:** Once `state.atRiskScore == 0`, the animation is complete and returns `game.getPhase<EndOfTurnPhase>()`.
 
 ### FarklingPhase
@@ -53,7 +56,7 @@ This category handles user input for scoring, provides feedback through animatio
 *   **Defined in:** `src/farkle/include/phases/FarklingPhase.h` & `src/farkle/src/phases/FarklingPhase.cpp`
 *   **Implementation Details:**
     1.  **Increment Count:** The `onEnter()` method checks if `player.score > 0`. If true, it increments the `farkle_count`. If false (score is 0), the count is **not** incremented ("No Harm, No Foul").
-    2.  **Animate Score Loss:** The `update()` method runs a time-based animation using `FARKLE_DRAIN_SPEED * state.settings.getAnimationSpeedMultiplier()` to drain `state.atRiskScore` to 0. It ignores input during the animation.
+    2.  **Animate Score Loss:** The `update()` method runs a time-based animation using `FARKLE_DRAIN_SPEED * state.settings.getAnimationSpeedMultiplier()` to drain `state.atRiskScore` to 0. It ignores all input during the animation (including `MAIN_MENU` via `canReturnToMainMenu() == false`).
     3.  **Transition:** Once `state.atRiskScore == 0`, the animation is complete and returns `game.getPhase<EndOfTurnPhase>()`.
 
 ### PenaltyFarklingPhase
@@ -65,7 +68,7 @@ This category handles user input for scoring, provides feedback through animatio
         *   Sets `atRiskScore` to negative penalty (e.g., -1000).
         *   Resets the player's `farkle_count` to 0 immediately.
         *   Initializes a phase-local timer/state for the animation sequence.
-    2.  **3-Stage Animation (`update()`):**
+    2.  **3-Stage Animation (`update()`):** Ignores all input (including `MAIN_MENU` via `canReturnToMainMenu() == false`).
         *   **Stage 1: The Pain (0s - 5s):** No score changes. `atRisk` display is set to blink/flash. Warning lights alternate. *(Fixed 5-second `PAIN_DURATION` — intentionally not scaled by `animSpeed` so the penalty siren and dramatic pause stay intact.)*
         *   **Stage 2: The Drain:** `atRisk` display stops blinking. Values animate at `PENALTY_DRAIN_SPEED * state.settings.getAnimationSpeedMultiplier()`: `atRisk` goes up to 0, Banked score goes down. Warning lights continue alternating.
         *   **Stage 3: The Wait:** Animation complete. Warning lights turn OFF. Transitions to `EndOfTurnPhase`.
@@ -76,10 +79,11 @@ This category handles user input for scoring, provides feedback through animatio
 *   **Implementation Details:**
     1.  **Wait for Dismissal:** The `update()` method waits for any button press (`input.action != NONE`) or for a 5-second timeout (`m_elapsedTime >= 5000`).
     2.  **Finalize Turn:** Once a button is pressed or the 5-second timeout occurs:
-        a. Check if `!state.finalRoundTriggered` and if the current player's score is now `>= state.targetScore`. If so, set `state.finalRoundTriggered = true;`.
+        a. Check if `!state.finalRoundTriggered` and if the current player's score is now `>= state.targetScore`. If so, set `state.finalRoundTriggered = true;` and play `SFX_FINAL_ROUND_BELL`.
         b. Pack the turn data (Score, Player Index, Farkle Count, Final Round flag, and Penalty flag) into a 32-bit `TurnRecord` and call `MemoryCard::appendTurnRecord()` to save the turn to the SD card's journal file (`journal.bin`).
-        c. Call the shared helper `this->endTurn(state);` to advance the `currentPlayerIndex` and reset turn flags.
+        c. Clear `state.penaltyAppliedThisTurn = false` and call `this->endTurn(state)` to advance `currentPlayerIndex`.
         d. `return game.getPhase<WaitingPhase>();`.
+    3.  **Main Menu Guard:** Overrides `canReturnToMainMenu()` to return `false`, ensuring completed turns are always journaled through the normal dismissal path before the user exits to the main menu.
 
 *   **Refactoring Note:** To support the unique display requirements (flashing score, alternating lights, and conditional at-risk display), `InGamePhase::display()` is refactored into smaller virtual hooks:
     *   `updateWarningLights()`: Collects the `farkle_count` for all players and the `currentPlayerIndex`. It passes this data to the `FarkleWarningLights` component to update the entire 8-LED Status Strip (current player flashing, others dim/solid).
@@ -97,7 +101,7 @@ This category handles user input for scoring, provides feedback through animatio
         *   Delete `/partial/[ID]/journal.bin`, `/partial/[ID]/meta.jsn`, and the `/partial/[ID]/` directory.
         *   Delete `/sys/curr_id.txt`.
         *   Reset the internal `_activeGameId` to 0.
-    3.  **Freeze:** After finalization, `update()` returns `this` on every subsequent call, ignoring all user input.
+    3.  **Freeze & Main Menu Exit:** After finalization, `update()` returns `this` on every subsequent call, ignoring normal inputs. `canReturnToMainMenu()` returns `m_finalized` so the archive step always completes first, after which holding `CLEAR` (2s) returns cleanly to `StartupPhase` via `Game::returnToMainMenu()`.
     4.  **Display:** Shows the winner's name and score message, freezes the LED progress grid at the final scores, and blinks the winning score on the `COMPETITION_SCORE` display.
 
 ### Visual Feedback

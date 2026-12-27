@@ -16,14 +16,22 @@ public:
     // Called when the state machine transitions into this phase
     virtual void onEnter(Game& game, GameState& state) = 0;
 
-    // Called every loop to handle logic and transitions
-    // Returns a pointer to the next phase (or 'this' to stay in current phase)
-    virtual GamePhase* update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) = 0;
+    // Template Method: handles global cross-phase actions (e.g., MAIN_MENU)
+    // before delegating phase-specific logic to onUpdate().
+    GamePhase* update(Game& game, GameState& state, GameInput input, unsigned long deltaTime);
 
     // Called every loop to handle rendering
     // Note: GameState provides player hues (e.g., state.players[i].hue)
     // for rendering by specific phases (like PlayerSelectionPhase).
     virtual void display(const GameState& state, const Displays& displays) = 0;
+
+    // Controls whether global ButtonAction::MAIN_MENU (Hold CLEAR 2s) may exit this phase.
+    virtual bool canReturnToMainMenu() const { return true; }
+
+protected:
+    // Phase-specific per-loop logic and transitions.
+    // Returns a pointer to the next phase (or 'this' to stay in current phase).
+    virtual GamePhase* onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) = 0;
 };
 
 /**

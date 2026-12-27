@@ -24,7 +24,7 @@ uint16_t ColorSelectionPhase::getCurrentHue() const {
     return sanitizePlayerHue((_stage == Stage::COARSE) ? coarseHue : colorWheelFineHue(coarseHue, _fineIndex));
 }
 
-GamePhase* ColorSelectionPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* ColorSelectionPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (_stage == Stage::COARSE) {
         return updateCoarse(game, state, input);
     }

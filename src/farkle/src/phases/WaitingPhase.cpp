@@ -63,7 +63,7 @@ void WaitingPhase::_recomputeLeaderboard(GameState& state) {
     }
 }
 
-GamePhase* WaitingPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* WaitingPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     // 1. Check for Game End
     // If the final round was triggered and it's now back to a player who has reached the target score, the game ends.
     if (state.finalRoundTriggered && state.players.size() > 0 && state.players[state.currentPlayerIndex].score >= state.targetScore) {

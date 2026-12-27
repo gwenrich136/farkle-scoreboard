@@ -18,7 +18,7 @@ void PostGamePhase_V1::onEnter(Game& game, GameState& state) {
     m_finalized = false;
 }
 
-GamePhase* PostGamePhase_V1::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* PostGamePhase_V1::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     // Finalize the game on the first update: write the archive CSV and clean up the partial directory.
     if (!m_finalized) {
         game.getMemoryCard().finalizeGame(state);

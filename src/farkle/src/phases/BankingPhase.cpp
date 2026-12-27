@@ -10,7 +10,7 @@ void BankingPhase::onEnter(Game& game, GameState& state) {
     game.getSoundPlayer().play(SoundEffect::SFX_BANKING);
 }
 
-GamePhase* BankingPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* BankingPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     // 1. Perform Animation
     if (state.atRiskScore > 0) {
         float speed = SCORE_ANIMATION_SPEED * state.settings.getAnimationSpeedMultiplier();

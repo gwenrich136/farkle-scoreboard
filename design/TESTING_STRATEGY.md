@@ -138,6 +138,7 @@ We will structure our tests into three tiers based on scope and complexity. This
     *   **`test_TargetScoreSelection_Adjustment`**: Verifies that `rotationDelta` (Encoder) increments and decrements the target score correctly.
     *   **`test_TargetScoreSelection_Clamping`**: Verifies that the target score is clamped between 1,000 and 20,000.
     *   **`test_TargetScoreSelection_Transition`**: Verifies that pressing `SELECT` transitions to `ColorSelectionPhase`, and `BANK`/`FARKLE` do not.
+    *   **`test_TargetScoreSelection_ClearReturnsToStartup`**: Verifies that pressing `CLEAR` resets the modified target score back to default (`10,000`) and transitions back to `StartupPhase`.
 
 *   **`test_ColorSelectionPhase.cpp`**
     *   **`test_ColorSelection_InitialRandomAndCoarseWrapping`**: Verifies `onEnter()` starts in `Stage::COARSE` anchored at index `0` (`(0, 0)`) on a full-range random 16-bit `_baseHue` (capable of non-multiple-of-2048 values), wraps `_coarseIndex` on positive/negative/multi-tick encoder deltas while preserving `_baseHue`'s sub-step offset, and renders `"Starting Color"` + `displayColorWheelCoarse(_baseHue, _coarseIndex)`.
@@ -151,11 +152,13 @@ We will structure our tests into three tiers based on scope and complexity. This
 *   **`test_PlayerSelectionPhase.cpp`**
     *   **`test_PlayerSelection_InitialState`**: Verifies that the phase starts with the first name in the pool and an empty player list (after transitioning from target selection).
     *   **`test_PlayerSelection_Cycling`**: Verifies that `rotationDelta` (Encoder) navigates the filtered name list correctly, including wrapping behavior.
-    *   **`test_PlayerSelection_AddPlayer`**: Verifies that pressing **BANK** (Green) adds the selected name to the `GameState`, assigns a color in the `LedProgressGrid`, and removes the name from the selection list.
+    *   **`test_PlayerSelection_AddPlayer`**: Verifies that pressing **SELECT** adds the selected name to the `GameState`, assigns a color in the `LedProgressGrid`, and removes the name from the selection list.
     *   **`test_PlayerSelection_Filtering`**: Verifies that multiple added players are all removed from the selection list and index stays valid.
     *   **`test_PlayerSelection_MaxPlayers`**: Verifies that the phase respects the hardware limit by disabling player addition once the `LedProgressGrid` is full (8 players).
     *   **`test_PlayerSelection_TransitionValidation`**: Verifies that pressing **FARKLE** (Red) is ignored if the player list is empty, but successfully transitions to `WaitingPhase` if at least one player exists. Also asserts that `getOrGenerateNextGameId`, `initializeGameDirectory`, `writeGameMetadata`, and `setActiveGameId` are all called on `MemoryCard` when the game starts, verifying the full file lifecycle is triggered. Specifically, it enforces that `setActiveGameId` is called **LAST** to ensure a valid game is only "armed" after its metadata and directory are committed.
-    *   **`test_PlayerSelection_AddLastPlayerWraps`**: Verifies that adding the last name in the filtered pool correctly wraps the selection index back to the first available name (index 0).
+    *   **`test_PlayerSelection_AddLastPlayerFallsBack`**: Verifies that adding the last name in the filtered pool falls back to the previous available name.
+    *   **`test_PlayerSelection_ClearRemovesLastPlayerAndUnreserves`**: Verifies that pressing `CLEAR` when players have been added pops the most recently added player from `GameState` and `LedProgressGrid`, unreserves them back into the `MemoryCard` pool, and allows backing out of `"ROSTER FULL"`.
+    *   **`test_PlayerSelection_ClearWhenEmptyReturnsToColorSelection`**: Verifies that pressing `CLEAR` when 0 players are selected transitions back to `ColorSelectionPhase` (which enters `Stage::COARSE` with a fresh random `_baseHue`).
 
 *   **`test_StartupPhase.cpp`**
     *   **`test_StartupPhase_NewGameSound`**: Verifies that the new game sound plays when a new game is selected.
@@ -201,6 +204,13 @@ We will structure our tests into three tiers based on scope and complexity. This
     *   **`test_Undo_CompetitorDisplayUpdatedForLeader`**: Verifies that when an undo lands on the leading player, `_recomputeLeaderboard` is called and `currentCompetitorRank` is set to 1 (showing 2nd place) rather than 0, preventing the leader from seeing their own score as the competitor.
     *   **`test_Undo_ClearsFinalRoundWhenTriggeringTurnUndone`**: Verifies that undoing the turn that pushed a player to or above `targetScore` clears `finalRoundTriggered` and stops the `COMPETITION_SCORE` display from blinking.
     *   **`test_Undo_KeepsFinalRoundWhenAnotherPlayerAtTarget`**: Verifies that undoing a later turn during the final round keeps `finalRoundTriggered` true and keeps `COMPETITION_SCORE` blinking while another player still has `score >= targetScore`.
+
+*   **`test_main_menu_navigation.cpp`** (Main Menu & Back Navigation Integration)
+    *   **`test_MainMenu_FromPreGameResetsStateAndSettingsPreview`**: Verifies `ButtonAction::MAIN_MENU` from `TargetScoreSelectionPhase`, `ColorSelectionPhase`, `PlayerSelectionPhase`, `SettingsMenuPhase`, `VolumeSettingsPhase`, and `BrightnessSettingsPhase` returns cleanly to `StartupPhase`, stops active SFX, reverts unsaved volume/brightness previews, resets `SettingsMenuPhase` cursor to `0`, and resets volatile `GameState` (including `targetScore` back to `10,000`) while preserving saved `state.settings`.
+    *   **`test_MainMenu_FromStartupIsNoOp`**: Verifies `ButtonAction::MAIN_MENU` while already in `StartupPhase` does not re-trigger `resetGame()` or disrupt selection.
+    *   **`test_MainMenu_FromWaitingPhasePreservesActiveGame`**: Verifies `ButtonAction::MAIN_MENU` during `WaitingPhase` returns to `StartupPhase` with volatile state cleared without deleting the active partial game on `MemoryCard` (so `"Resume Game"` remains available).
+    *   **`test_MainMenu_BlockedDuringAnimationsAndEndOfTurn`**: Verifies `ButtonAction::MAIN_MENU` is ignored during `BankingPhase`, `FarklingPhase`, `PenaltyFarklingPhase`, and `EndOfTurnPhase` (`canReturnToMainMenu() == false`), keeping animations and turn journaling uninterrupted.
+    *   **`test_MainMenu_FromPostGameExitsAfterFinalization`**: Verifies `PostGamePhase_V1` blocks `MAIN_MENU` until archival (`m_finalized == true`) runs on its first `update()`, after which `MAIN_MENU` stops victory audio and returns cleanly to `StartupPhase`.
 
 *   **`test_house_rules.cpp`** (Owner Decisions)
     *   Holds the real phases to the decisions recorded in `decisions/`. The rules live in `decisions/rules/*.sur`, each with a plain Python version used only to generate `*.cases.json`. If one of these tests fails, fix the code or ask the owner; never edit the saved cases to make it pass.
@@ -302,6 +312,9 @@ pio test -e component_tests
 *   **`test_ghost_undo`**: Verifies that the simultaneous bus state for Bank + Clear (101 binary, 5 decimal) correctly maps to the secret `UNDO` action.
 *   **`test_input_priority`**: Verifies that the independent SELECT button takes precedence over the 3-bit bus and encoder rotations in the same frame.
 *   **`test_no_auto_repeat`**: Verifies that holding down a bus combination emits the corresponding action exactly once, requiring a return to 0 (NONE) to trigger again.
+*   **`test_clear_short_press_fires_on_release`**: Verifies that holding `CLEAR` for `< 2000ms` emits `NONE` while held (and suppresses encoder rotation) and emits `ButtonAction::CLEAR` once when released back to `NONE`.
+*   **`test_clear_long_hold_fires_main_menu`**: Verifies that holding `CLEAR` for `>= 2000ms` emits `ButtonAction::MAIN_MENU` immediately at the threshold (once only) and suppresses `ButtonAction::CLEAR` on subsequent release.
+*   **`test_clear_undo_chord_cancels_spurious_clear`**: Verifies that transitioning `CLEAR -> UNDO` cancels the pending short `CLEAR`, and transitioning `UNDO -> CLEAR -> NONE` (lifting `BANK` slightly before `CLEAR`) does not emit a stray `CLEAR`.
 
 ### 6.8 Example Test Cases: `LedProgressGrid`
 *   **`test_LedProgressGrid_Update_Basic`**: Verifies that 50% progress (5,000 / 10,000) fills exactly 5 of 10 columns across single-player rows (2–5) in serpentine order.
@@ -316,6 +329,7 @@ pio test -e component_tests
 *   **`test_LedProgressGrid_ColorWheelFine`**: Verifies `displayColorWheelFine()` illuminates only the 16-LED top-half open arch (`(3,0)..(0,0)..(0,9)..(3,9)`), keeps the bottom perimeter completely OFF, blinks the cursor pixel, lights the 6×8 inner swatch in the fine-tuned hue, respects `_brightnessScale`, caches state, and invalidates cache on `centerHue`-only and `cursorIndex`-only changes.
 *   **`test_LedProgressGrid_ColorWheelEdgeCases`**: Verifies lower and upper fine hue wraparound (`centerHue = 0` -> `63488`, `centerHue = 65000` -> `1256`), out-of-bounds `cursorIndex` clamping (`< 0`, `>= 32` / `>= 16`) for both coarse and fine modes, and bidirectional `Coarse <-> Fine` mode switches with the same `cursorIndex` clearing and re-illuminating all 16 bottom perimeter pixels.
 *   **`test_LedProgressGrid_MixedColorBrightnessCompensation`**: Verifies pure primaries (Red, Green, Blue; $t = 0$) and upper wraparound (`65535`) receive `1.00×` brightness, 50/50 mixed corners (Yellow, Cyan, Magenta; $t = 1$) receive `1 / (1 + HUE_MIXED_BRIGHTNESS_FACTOR)` (`0.67×` at `k = 0.5f`), ascending and descending sextant midpoints (Orange, Chartreuse; $t = 0.5$) scale smoothly, and solid bars, remainder pixels, blinking at-risk extensions, `displayPlayersPregame()` (existing and pending players), and tiny-scale `>= 1` clamping all apply the compensation alongside `_brightnessScale`.
+*   **`test_LedProgressGrid_RemoveLastPlayer`**: Verifies `removeLastPlayer()` returns `false` when empty, decrements `_playerCount` and clears `isMaxPlayersReached()`, invalidates cached state, and recomputes pre-game row layouts cleanly (e.g., 2 players → 1 player).
 
 ### 6.9 Example Test Cases: `FarkleWarningLights`
 *   **`test_Update_SetsCorrectColorsAndBrightness`**: Verifies that the component correctly sets NeoPixel colors and brightness based on player status (Active/Idle) and farkle count (0: White/Off, 1: Yellow, 2+: Red).
@@ -335,6 +349,7 @@ pio test -e component_tests
 *   **`test_MemoryCard_SaveAndLoadSettings_RoundTrip`**: Verifies saved settings persist cleanly via `/sys/settings.tmp` safe replace and reload accurately from `/sys/settings.jsn`.
 *   **`test_MemoryCard_LoadSettings_CorruptOrOutOfRange`**: Verifies malformed and non-object JSON fall back to and rewrite valid defaults on disk; partial, wrong-typed, and float keys retain defaults; and out-of-range integer fields clamp safely to `1–11` / `0–2`.
 *   **`test_MemoryCard_ReplayGameJournal_RestoresLastRound`**: Verifies that a game resumed after a power cut in the last round is still in the last round, so the first player to reach the target gets no extra turn (decision `be2851d53574`), and that an ordinary round is not resumed as the last one.
+*   **`test_MemoryCard_UnreservePlayer`**: Verifies `unreservePlayer(name)` restores a `SELECTED` player back to `AVAILABLE` so they reappear during navigation without incrementing their frequency on `finalizeSelection()`, and safely ignores unknown or non-selected names.
 
 
 ## 7. 3-Bit Bus Input & Parallel Architecture (v2.1)

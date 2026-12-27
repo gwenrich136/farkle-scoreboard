@@ -9,6 +9,7 @@
 #include "GameConstants.h"
 
 #define MAX_SCORE 99999
+#define DEFAULT_TARGET_SCORE 10000
 #define IRRATIONAL_RATIO_JUMP 40698
 
 struct Player {
@@ -40,13 +41,14 @@ struct GameState {
     bool penaltyAppliedThisTurn;
     Settings settings;
 
-    GameState() : atRiskScore(0), currentPlayerIndex(0), finalRoundTriggered(false), targetScore(10000), scoresVersion(1), prospectiveFirstHue(std::nullopt), currentCompetitorRank(0), currentPlayerScoreMode(ScoreDisplayMode::BANKED), penaltyAppliedThisTurn(false) {}
+    GameState() : atRiskScore(0), currentPlayerIndex(0), finalRoundTriggered(false), targetScore(DEFAULT_TARGET_SCORE), scoresVersion(1), prospectiveFirstHue(std::nullopt), currentCompetitorRank(0), currentPlayerScoreMode(ScoreDisplayMode::BANKED), penaltyAppliedThisTurn(false) {}
 
     void reset() {
         players.clear();
         atRiskScore = 0;
         currentPlayerIndex = 0;
         finalRoundTriggered = false;
+        targetScore = DEFAULT_TARGET_SCORE;
         scoresVersion++;
         prospectiveFirstHue = std::nullopt;
         rankedPlayerIndices.clear();

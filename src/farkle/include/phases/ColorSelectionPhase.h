@@ -31,7 +31,7 @@ public:
     ColorSelectionPhase();
     virtual ~ColorSelectionPhase() = default;
     virtual void onEnter(Game& game, GameState& state) override;
-    virtual GamePhase* update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) override;
+    virtual GamePhase* onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) override;
 
     Stage getStage() const { return _stage; }
     uint16_t getBaseHue() const { return _baseHue; }

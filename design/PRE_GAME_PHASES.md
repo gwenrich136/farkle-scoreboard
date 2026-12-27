@@ -25,11 +25,15 @@ stateDiagram-v2
     VolumeSettingsPhase --> SettingsMenuPhase : SELECT (save + stop SFX) / CLEAR (revert + stop SFX)
     BrightnessSettingsPhase --> SettingsMenuPhase : SELECT (save) / CLEAR (revert)
     AnimSpeedSettingsPhase --> SettingsMenuPhase : SELECT (save) / CLEAR (discard)
+    TargetScoreSelectionPhase --> StartupPhase : CLEAR
     TargetScoreSelectionPhase --> ColorSelectionPhase : SELECT
     ColorSelectionPhase --> TargetScoreSelectionPhase : CLEAR (Coarse stage)
     ColorSelectionPhase --> PlayerSelectionPhase : FARKLE (Coarse) or SELECT (Fine)
+    PlayerSelectionPhase --> ColorSelectionPhase : CLEAR (with 0 players)
     PlayerSelectionPhase --> WaitingPhase : FARKLE (with >= 1 player)
 ```
+
+*(In addition to the single-step `CLEAR` transitions above, holding `CLEAR` for 2 seconds emits `ButtonAction::MAIN_MENU` and routes back to `StartupPhase` via `Game::returnToMainMenu()` from every pre-game phase except `StartupPhase` itself.)*
 
 ## 4. Technical Details
 
@@ -45,17 +49,18 @@ stateDiagram-v2
         *   If `"Resume Game"` is selected, calls `loadGameMetadata` and `replayGameJournal`. On success, calls `game.resumeGameDisplays()` to synchronize the hardware progress grid and score displays with the restored state, then transitions directly to `WaitingPhase`. On failure, clears active game state and falls back to `StartupPhase`.
         *   If `"New Game"` is selected, plays `SFX_NEW_GAME` and transitions to `TargetScoreSelectionPhase`.
         *   If `"Settings"` is selected, transitions to `SettingsMenuPhase`.
-    4.  **Display Behavior (Hooks)**:
+    4.  **Main Menu Exit Guard**: Overrides `canReturnToMainMenu()` to return `false` (already at the main menu, so holding `CLEAR` is a no-op).
+    5.  **Display Behavior (Hooks)**:
         *   **`updateTextDisplay()`**: Calls `textDisplay.printSelectionScreen("Farkle!", currentSelection)` where `currentSelection` is `"Resume Game"`, `"New Game"`, or `"Settings"`.
         *   **`updateProgressGrid()`**: Clears the grid (`grid.clear()`).
 
 ### SettingsMenuPhase
-*   **Why:** Top-level pre-game settings hub. Keeping settings exclusively in pre-game keeps in-game controls simple; if users want to adjust settings mid-game, they can reboot, change settings, and use `"Resume Game"`.
+*   **Why:** Top-level pre-game settings hub. Keeping settings exclusively in pre-game keeps in-game controls simple; if users want to adjust settings mid-game, they can hold `CLEAR` for 2 seconds to return to `StartupPhase`, change settings, and use `"Resume Game"`.
 *   **Inherits From:** `PreGamePhase`
 *   **Defined in:** `src/farkle/include/phases/SettingsMenuPhase.h` & `src/farkle/src/phases/SettingsMenuPhase.cpp`
 *   **Implementation Details:**
     1.  **Options (wrapping):** `"Volume"`, `"Brightness"`, `"Anim Speed"`, `"Back"`.
-    2.  **Cursor Persistence:** Keeps `_selectionIndex` preserved when returning from a sub-setting editor (so returning from `BrightnessSettingsPhase` stays on `"Brightness"`), and resets `_selectionIndex = 0` when exiting back to `StartupPhase`.
+    2.  **Cursor Persistence:** Keeps `_selectionIndex` preserved when returning from a sub-setting editor (so returning from `BrightnessSettingsPhase` stays on `"Brightness"`), and resets `_selectionIndex = 0` when exiting back to `StartupPhase` (via `exitToStartup()`, or via `resetSelection()` called by `Game::returnToMainMenu()` when jumping directly out of a sub-editor via `MAIN_MENU`).
     3.  **Navigation & Transitions:**
         *   **Encoder Rotation:** Wraps through the 4 options (supporting multi-tick `rotationDelta` via `PreGamePhase::wrapIndex()`).
         *   **`SELECT`:** Transitions to `VolumeSettingsPhase`, `BrightnessSettingsPhase`, `AnimSpeedSettingsPhase`, or returns to `StartupPhase` (if `"Back"`).
@@ -74,7 +79,8 @@ stateDiagram-v2
     3.  **Live Preview:** Whenever the encoder changes `_pendingVolume`, immediately calls `soundPlayer.setVolume(pendingDfVolume)` and triggers `soundPlayer.play(SFX_BANKING)` so the user hears the new volume live.
     4.  **`SELECT` (Save):** If `_pendingVolume != state.settings.volume`, commits it to `state.settings.volume` and calls `memoryCard.saveSettings(state.settings)`. Always calls `soundPlayer.stop()` to halt the preview chime and returns `game.getPhase<SettingsMenuPhase>()`.
     5.  **`CLEAR` (Cancel):** Discards `_pendingVolume`, restores saved volume via `soundPlayer.setVolume(state.settings.getDfPlayerVolume())` (without touching display brightness), calls `soundPlayer.stop()`, and returns `game.getPhase<SettingsMenuPhase>()` without writing to SD.
-    6.  **Display Behavior (Hooks):**
+    6.  **`MAIN_MENU` (Hold `CLEAR`):** Handled centrally by `Game::returnToMainMenu()`, which stops `SFX_BANKING`, re-applies saved `state.settings`, resets `SettingsMenuPhase` cursor, resets game state, and returns to `StartupPhase` without saving.
+    7.  **Display Behavior (Hooks):**
         *   **`updateTextDisplay()`:** Calls `textDisplay.printSelectionScreen("Volume", valueString)` (`"1"`..`"11"`).
         *   **`updateProgressGrid()`:** Calls `grid.clear()`.
 
@@ -91,7 +97,8 @@ stateDiagram-v2
         *   **`updateProgressGrid()`:** Calls `grid.displayBrightnessPreview()`, filling all 8 rows × 10 columns with 8 distinct saturated colors (one per row) at the live preview brightness. *(Saturated hues are used instead of all-white to preview real gameplay appearance while staying safely below the PCB's `~2.71 A` `TPS2595` eFuse limit.)*
     4.  **`SELECT` (Save):** If `_pendingBrightness != state.settings.brightness`, commits it to `state.settings.brightness` and calls `memoryCard.saveSettings(state.settings)`. Calls `game.applyBrightnessScale(state.settings.getBrightnessScale())` (without sending redundant UART volume commands) and returns `game.getPhase<SettingsMenuPhase>()` (whose `updateProgressGrid()` automatically clears the grid).
     5.  **`CLEAR` (Cancel):** Discards `_pendingBrightness`, restores saved brightness via `game.applyBrightnessScale(state.settings.getBrightnessScale())`, and returns `game.getPhase<SettingsMenuPhase>()` without saving.
-    6.  **Display Behavior (Hooks):**
+    6.  **`MAIN_MENU` (Hold `CLEAR`):** Handled centrally by `Game::returnToMainMenu()`, which re-applies saved brightness, clears the grid via `resetGame()`, resets `SettingsMenuPhase` cursor, and returns to `StartupPhase` without saving.
+    7.  **Display Behavior (Hooks):**
         *   **`updateTextDisplay()`:** Calls `textDisplay.printSelectionScreen("Brightness", valueString)` (`"1"`..`"11"`).
         *   **`updateProgressGrid()`:** Calls `grid.displayBrightnessPreview()`.
 
@@ -128,7 +135,9 @@ stateDiagram-v2
     3.  **Confirmation (SELECT)**:
         *   Finalizes the selection by calling `game.setTargetScore(state.targetScore)` to sync hardware (LED Grid).
         *   Returns `game.getPhase<ColorSelectionPhase>()`.
-    4.  **Display Behavior (Hooks)**:
+    4.  **Back (CLEAR)**:
+        *   Calls `game.resetGame()` (restoring default target score `10,000` and clean display state) and returns `game.getPhase<StartupPhase>()`.
+    5.  **Display Behavior (Hooks)**:
         *   **`updateTextDisplay()`**: Calls `textDisplay.printSelectionScreen("Target Score", scoreString)`.
         *   **`updateProgressGrid()`**: Clears the grid.
 
@@ -138,7 +147,7 @@ stateDiagram-v2
 *   **Defined in:** `src/farkle/include/phases/ColorSelectionPhase.h` & `src/farkle/src/phases/ColorSelectionPhase.cpp`
 *   **Implementation Details:**
     1.  **Two-Stage Selection (`Stage::COARSE` -> `Stage::FINE`):**
-        *   **`onEnter()`:** Resets `_stage = Stage::COARSE`, picks a full-range random 16-bit `_baseHue` (`sanitizePlayerHue(random(0, 65536))`) so the default experience can land on any 16-bit hue across the spectrum, anchors `_coarseIndex = 0` (top-left `(0, 0)` so the initial selection is literally `_baseHue`), and resets `_fineIndex = COLOR_WHEEL_FINE_MIDPOINT` (`8`).
+        *   **`onEnter()`:** Resets `_stage = Stage::COARSE`, picks a fresh full-range random 16-bit `_baseHue` (`sanitizePlayerHue(random(0, 65536))`) on every entry (including when returning via `CLEAR` from `PlayerSelectionPhase`), anchors `_coarseIndex = 0` (top-left `(0, 0)` so the initial selection is literally `_baseHue`), and resets `_fineIndex = COLOR_WHEEL_FINE_MIDPOINT` (`8`).
         *   **Stage 1 (`COARSE` — 32 steps, wrapping):**
             *   Encoder rotation wraps `_coarseIndex` across `0..31` via `PreGamePhase::wrapIndex()` (`(baseHue + idx * 2048) % 65536`, `2048` hue units / `11.25°` per step while preserving `_baseHue`'s sub-step offset).
             *   **`SELECT`:** Transitions to `Stage::FINE` and resets `_fineIndex = 8` (exact `coarseHue`, so a quick second `SELECT` confirms without changing the color).
@@ -167,13 +176,16 @@ stateDiagram-v2
     3.  **Adding Players (SELECT)**:
         *   Checks `game.canAddPlayer()` (which queries `grid.isMaxPlayersReached()`).
         *   If allowed, calls `MemoryCard::reservePlayer()` to pull the name from the pool, then calls `game.addPlayer(reservedName)`. This updates both the `GameState` and the hardware (color assignment).
-    4.  **Starting Game (RED/FARKLE)**: 
+    4.  **Removing Last Player / Back (CLEAR)**:
+        *   If `!state.players.empty()`: captures the last player's name, calls `game.removeLastPlayer()` (popping from `state.players` and calling `grid.removeLastPlayer()`), calls `MemoryCard::unreservePlayer(removedName)` to restore them to `PlayerState::AVAILABLE` in the pool (leaving the pool cursor natural), and refreshes `m_currentSelection = game.getMemoryCard().getCurrentPlayer()`.
+        *   If `state.players.empty()`: returns `game.getPhase<ColorSelectionPhase>()` (which re-rolls a fresh random `_baseHue` in `onEnter()`).
+    5.  **Starting Game (RED/FARKLE)**: 
         *   If `state.players.size() >= 1`:
             *   Calls `MemoryCard::finalizeSelection()` to update and save the player pool.
             *   Generates a new Game ID (`getOrGenerateNextGameId`), sets it active, and creates the `/partial/[ID]/` directory.
             *   Writes the game setup (`targetScore` and player details) to `meta.jsn` via `MemoryCard::writeGameMetadata()`.
             *   Returns `game.getPhase<WaitingPhase>()`.
-    5.  **Display Behavior (Hooks)**:
+    6.  **Display Behavior (Hooks)**:
         *   **`updateTextDisplay()`**: Calls `textDisplay.printSelectionScreen("Add Player", currentSelection, getNextPlayerColor(state.players.size()))`. The `currentSelection` is rendered in the specific color that will be assigned to this player index, providing immediate visual feedback of their "identity" before they are added.
         *   **`updateProgressGrid()`**: Calls `grid.displayPlayersPregame(state.getNextPlayerHue(state.players.size()))`.
             *   **Color Sovereignty:** The `GameState` acts as the single source of truth for player colors. It generates unique hues using a Golden Ratio approximation (`(index * 40503) % 65536`).

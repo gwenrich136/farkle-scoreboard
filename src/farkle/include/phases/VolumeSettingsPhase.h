@@ -20,7 +20,7 @@ public:
     VolumeSettingsPhase() : _pendingVolume(SETTINGS_VOLUME_DEFAULT) {}
     virtual ~VolumeSettingsPhase() = default;
     virtual void onEnter(Game& game, GameState& state) override;
-    virtual GamePhase* update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) override;
+    virtual GamePhase* onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) override;
 
 protected:
     virtual void updateProgressGrid(const GameState& state, const Displays& displays) override;

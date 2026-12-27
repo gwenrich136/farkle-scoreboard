@@ -20,7 +20,7 @@ GamePhase* SettingsMenuPhase::exitToStartup(Game& game) {
     return game.getPhase<StartupPhase>();
 }
 
-GamePhase* SettingsMenuPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* SettingsMenuPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (input.action == ButtonAction::CLEAR) {
         return exitToStartup(game);
     }

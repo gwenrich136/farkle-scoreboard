@@ -34,6 +34,7 @@ public:
     void begin();
     void setTargetScore(int target);
     int addPlayer(uint16_t hue);
+    bool removeLastPlayer();
     bool isMaxPlayersReached();
     void reset();
     void clear();

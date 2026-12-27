@@ -13,7 +13,7 @@ void BrightnessSettingsPhase::onEnter(Game& game, GameState& state) {
     applyPendingBrightness(game, state);
 }
 
-GamePhase* BrightnessSettingsPhase::update(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
+GamePhase* BrightnessSettingsPhase::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
     if (input.action == ButtonAction::SELECT) {
         if (_pendingBrightness != state.settings.brightness) {
             state.settings.brightness = _pendingBrightness;

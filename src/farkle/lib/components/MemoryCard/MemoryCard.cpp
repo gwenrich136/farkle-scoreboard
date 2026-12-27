@@ -180,6 +180,19 @@ void MemoryCard::reservePlayer(char* dest) {
     }
 }
 
+void MemoryCard::unreservePlayer(const char* name) {
+    if (name == nullptr || name[0] == '\0') {
+        return;
+    }
+    for (int i = 0; i < MAX_POOL_PLAYERS; i++) {
+        if (_playerPool[i].state == PlayerState::SELECTED &&
+            strncmp(_playerPool[i].name, name, 12) == 0) {
+            _playerPool[i].state = PlayerState::AVAILABLE;
+            return;
+        }
+    }
+}
+
 void MemoryCard::finalizeSelection() {
     SD.remove("players.csv");
 

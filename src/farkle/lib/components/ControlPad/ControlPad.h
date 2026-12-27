@@ -14,6 +14,7 @@
 #define SELECT_PIN 4
 
 #define DEBOUNCE_DELAY 50
+#define CLEAR_HOLD_DURATION_MS 2000
 
 class ControlPad {
 public:
@@ -41,6 +42,12 @@ private:
   int _lastSelectButtonState;
   unsigned long _lastSelectDebounceTime;
 
+  // Dual-function CLEAR hold/release tracking
+  bool _clearPressed;
+  bool _clearHoldFired;
+  bool _suppressClearUntilIdle;
+  unsigned long _clearPressStartTime;
+
   ButtonAction checkBusInput();
   ButtonAction checkSelectInput();
   ButtonAction mapBusStateToAction(uint8_t state);
@@ -48,6 +55,7 @@ private:
   ScoreDisplayMode readScoreDisplayMode();
   int processEncoderRotation();
   ButtonAction applyAutoRepeatFilter(ButtonAction currentAction);
+  ButtonAction processClearHold(ButtonAction rawAction, bool& suppressRotation);
 };
 
 #endif

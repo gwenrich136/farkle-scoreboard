@@ -8,12 +8,21 @@ This document outlines the desired user experience and general gameplay flow for
 
 ---
 
+## 0. Global Navigation
+-   **Return to Main Menu (`Hold CLEAR` for 2 seconds):** Pressing and holding `CLEAR` for 2 seconds returns directly to the Startup menu (`Farkle!`) from any interactive screen (Pre-Game, Settings, Waiting turn, and Post-Game).
+    -   Any unsaved settings previews (Volume / Brightness) and active sound effects are reverted/stopped, and volatile game state is cleared.
+    -   Active games already started remain saved on the SD card (`/partial/[ID]/`) so `"Resume Game"` stays available on the Startup menu (during `WaitingPhase`, only unbanked `atRiskScore` from the current roll is discarded).
+    -   **Animation & Turn-Transition Lock:** Holding `CLEAR` is ignored during active score-transfer/drain animations (`BankingPhase`, `FarklingPhase`, `PenaltyFarklingPhase`) and the brief `EndOfTurnPhase` pause (where any tap or 5-second timeout advances to `WaitingPhase`).
+-   **Short `CLEAR` (Back / Pop / Clear):** Because `CLEAR` doubles as the 2-second Home hold, short `CLEAR` fires on **button release** (when held for less than 2 seconds).
+
+---
+
 ## 1. Pre-Game Experience
 
 The game begins at the Startup menu (`Farkle!`) where players can resume an active game (if one exists), start a new game, or open **Settings**.
 
 ### 1.0 Settings Menu (Pre-Game Only)
--   **Access:** Select `"Settings"` from the Startup menu. To keep gameplay controls simple, settings are only accessible before starting or resuming a game (players can reset the board, change settings, and select `"Resume Game"` to keep playing).
+-   **Access:** Select `"Settings"` from the Startup menu. To keep gameplay controls simple, settings are only accessible before starting or resuming a game (players can hold `CLEAR` for 2 seconds to return to the Startup menu, change settings, and select `"Resume Game"` to keep playing).
 -   **Categories:** Scrollable menu with `"Volume"`, `"Brightness"`, `"Anim Speed"`, and `"Back"` (pressing `CLEAR` also returns to the Startup menu).
 -   **Adjusting Values:**
     *   **Volume (`1`–`11`, clamped, default `7`):** Plays the banking chime live on each step so players can hear the level.
@@ -25,10 +34,10 @@ The game begins at the Startup menu (`Farkle!`) where players can resume an acti
 -   **Initial State:** The scoreboard asks "Target Score?". The default selection is 10,000.
 -   **Navigation:** Players rotate the dial (Encoder) to increment or decrement the goal in steps of 1,000. The range is clamped between 1,000 and 20,000.
 -   **Visual Feedback:** The `ScoreDisplay` segment for the "Competition Score" updates in real-time to show the currently selected target.
--   **Confirmation:** Pressing `SELECT` (Encoder Push) confirms the target score and transitions to the "Starting Color Selection" screen.
+-   **Confirmation & Back:** Pressing `SELECT` (Encoder Push) confirms the target score and transitions to the "Starting Color Selection" screen. Pressing `CLEAR` resets target score to default and returns to the Startup menu (`Farkle!`).
 
 ### 1.2 Starting Color Selection
--   **Initial State:** The scoreboard starts on a **full-range random 16-bit hue** each game, anchored at the top-left corner `(0, 0)` of the perimeter wheel, so that pressing `SELECT` twice (or `FARKLE`) quickly preserves the default "fresh random palette" feel across the entire color spectrum.
+-   **Initial State:** The scoreboard starts on a **full-range random 16-bit hue** each time this screen is entered (including when backing out of Player Selection), anchored at the top-left corner `(0, 0)` of the perimeter wheel, so that pressing `SELECT` twice (or `FARKLE`) quickly preserves the default "fresh random palette" feel across the entire color spectrum.
 -   **Stage 1 — Coarse Selection (`"Starting Color"`):**
     -   The **32-LED outer perimeter** of the 8×10 LED grid displays the full `360°` hue wheel (dimmed) rotated to start at the random hue on top-left `(0, 0)`, with the currently selected LED blinking at full scaled brightness.
     -   The **inner 6×8 block** glows solid in the currently selected color so players see a true WYSIWYG swatch.
@@ -44,20 +53,19 @@ The game begins at the Startup menu (`Farkle!`) where players can resume an acti
 -   **Goal Persistence:** The "Competition Score" segment remains lit with the chosen target score throughout the selection process.
 -   **Navigation:** Players rotate the dial (Encoder) to scroll through the available names. While scrolling, the `LedProgressGrid` visually indicates the "pending player" by blinking the rows that player would occupy with their assigned color.
 -   **Selecting a Player:** Pressing the `SELECT` (Encoder Push) button on a highlighted name adds that player to the game. The player list refreshes, removing the selected player from the available list, and the system remains in the "Player Selection" state, ready for the next player.
--   **Player Limit**: Once the maximum number of players is reached (currently 8), the system stops showing a "pending" player and the ability to add more is disabled.
+-   **Removing / Backing Out (`CLEAR`):**
+    -   If at least one player has been added, pressing `CLEAR` removes the most recently added player (returning them to the available pool and updating the LED grid layout — including backing out from `"ROSTER FULL"`).
+    -   If no players have been added, pressing `CLEAR` returns to the Starting Color Selection screen (which rolls a fresh random starting hue).
+-   **Player Limit**: Once the maximum number of players is reached (currently 8), the system stops showing a "pending" player and displays `"ROSTER FULL"` (adding more is disabled, while `CLEAR` can still remove the last added player).
 
-### 1.2 Player Creation
+### 1.4 Player Creation (Future — Issue #95)
 -   **Purpose:** Allows users to input a new player name character by character.
 -   **Input Method:** The screen (via `TextDisplay`) shows the name being built. The active character is highlighted and can be changed by rotating the dial (Encoder). Players navigate through the name by pressing `+100` (Left) or `+500` (Right).
 -   **Confirmation:** Pressing `BANK` confirms the new name, adds the player to the game, and returns to the "Player Selection" screen.
--   **Aborting:** Pressing `CLEAR` discards the new name and returns to the "Player Selection" screen without adding a player.
+-   **Back / Delete (`CLEAR`):** Follows the same selection-phase rule: removes the latest entered character if any exist, or returns to the "Player Selection" screen when empty.
 
-### 1.3 Starting the Game
--   **Direct Start:** From the "Player Selection" screen, pressing the `FARKLE` (Red) button immediately starts the game with the currently added players.
--   **Confirmation Flow:** From the "Player Selection" screen, pressing the `CLEAR` button initiates a confirmation step.
-    -   The `TextDisplay` asks: "Start {player_count} player game?".
-    -   Pressing `FARKLE` or `BANK` starts the game.
-    -   Pressing `CLEAR` again cancels and returns to the "Player Selection" screen.
+### 1.5 Starting the Game
+-   **Direct Start:** From the "Player Selection" screen (with at least 1 player added), pressing the `FARKLE` (Red) button immediately starts the game with the currently added players.
 
 ---
 
