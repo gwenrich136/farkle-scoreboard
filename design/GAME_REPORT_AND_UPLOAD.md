@@ -9,7 +9,7 @@ The Farkle Scoreboard records every turn of a game onto its microSD card (`meta.
 
 ### Core Principles
 1. **Zero-Config, Offline-First Hardware Transfer:** No Wi-Fi passwords, no Bluetooth pairing (which iOS Safari does not support via Web Bluetooth), and no per-household network setup. The scoreboard encodes the game directly into a **Pure Data QR code** rendered on the `240×240` ST7789 IPS display (`TextDisplayV2`).
-2. **Board-Variant Agnostic:** Because transfer relies solely on `MemoryCard` and `TextDisplayV2`—with zero radio dependencies—the exact same firmware runs unchanged across the **Arduino Uno R4 WiFi**, the future **Arduino Nano ESP32** travel edition (Issue `#192`), or any future microcontroller.
+2. **Board-Variant Agnostic (No Radio Required):** Because transfer relies solely on `MemoryCard` and `TextDisplayV2`—with zero Wi-Fi/BLE dependencies—the exact same firmware runs unchanged across the **Arduino Uno R4** family (WiFi or cheaper non-WiFi drop-in replacements), future compact **travel edition** boards (Issue `#192`), or any future 32-bit microcontroller without paying for unused wireless hardware.
 3. **Standalone & Stateless Reports:** Each report is completely self-contained inside the URL `#fragment` (`https://<domain>/#G1:<payload>`). Sharing a game in a family group chat requires **no database, no user accounts, and no persistent league/leaderboard tracking**.
 4. **Modern Editorial / Classic Notebook Aesthetic:** Clean, high-craft light-mode UI rooted in a classic pen-and-paper scorecard—elevated with modern interactive charts, tap-to-inspect cells, readable player-color ink harmonization, and one-tap PDF / PNG / link exports.
 5. **Phased Delivery:**
@@ -22,7 +22,7 @@ The Farkle Scoreboard records every turn of a game onto its microSD card (`meta.
 
 ```mermaid
 flowchart TD
-    subgraph Board["Farkle Scoreboard (Uno R4 WiFi / Nano ESP32)"]
+    subgraph Board["Farkle Scoreboard (Uno R4 / Compact Travel MCU)"]
         SD["SD Card (meta.jsn + 64-bit journal.bin)"]
         ENC["GameReportEncoder (Bit-Pack + CRC-8 + Base32 + Pagination)"]
         LCD["TextDisplayV2 (240x240 ST7789 QR Code)"]
@@ -80,11 +80,13 @@ farkle-scoreboard/
 
 ## 3. Firmware Storage Upgrade: 64-Bit `TurnRecord` (`journal.bin` v2)
 
-To capture unbanked points lost on a Farkle (enabling awards like *Biggest Bust* and *Points Left on the Table*) while reserving ample room for future extensibility, `journal.bin` upgrades from **32-bit (`uint32_t`)** to **64-bit (`uint64_t`)** fixed-width records (8 bytes per turn).
+To capture unbanked points lost on a Farkle (enabling awards like *Icarus* and *Left on the Table*) while reserving ample room for future extensibility, `journal.bin` upgrades from **32-bit (`uint32_t`)** to **64-bit (`uint64_t`)** fixed-width records (8 bytes per turn).
 
 > **Prototyping Note:** Because the project is still in early prototyping, backwards compatibility with legacy 32-bit `journal.bin` files is intentionally omitted. Existing SD card game folders will be wiped when upgrading firmware to the 64-bit record format.
 
-### 3.1 64-Bit `TurnRecord` Bit-Packing Layout
+### 3.1 64-Bit `TurnRecord` Bit-Packing Layout (Byte-Aligned Upper Word)
+
+Aligning `lostAtRisk` to bits **`32–47`** (Bytes 4–5) keeps the lower 32-bit word (`0–31`) bit-for-bit identical to v1, places `lostAtRisk` on a clean 16-bit word boundary (zero cross-word bit-shifting on 32-bit MCUs: `(uint16_t)(record >> 32)`), and leaves two cleanly aligned reserved regions (`28–31` for future 1-bit flags and `48–63` for a future 16-bit value).
 
 | Bits | Width | Field | Type / Range | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -93,8 +95,9 @@ To capture unbanked points lost on a Farkle (enabling awards like *Biggest Bust*
 | **`24–25`** | 2 | **`farkleCount`** | `0–2` | Consecutive farkles at end of turn (resets to `0` on bank or 3rd-farkle penalty). |
 | **`26`** | 1 | **`finalRound`** | `0 / 1` | `1` if the Final Round has been triggered on or before this turn. |
 | **`27`** | 1 | **`penalty`** | `0 / 1` | `1` if this turn triggered the 3rd-consecutive-farkle `-1,000` penalty. |
-| **`28–43`** | 16 | **`lostAtRisk`** | `0–65,535` | Unbanked `atRiskScore` lost on a Farkle turn (standard or penalty). Always `0` on a banked turn. |
-| **`44–63`** | 20 | **`reserved`** | `0` | **Explicitly zeroed** and reserved for future extensibility (turn duration is intentionally *not* logged). |
+| **`28–31`** | 4 | **`reservedFlags`** | `0` | **Explicitly zeroed** — reserved for future per-turn boolean flags. |
+| **`32–47`** | 16 | **`lostAtRisk`** | `0–65,535` | Unbanked `atRiskScore` lost on a Farkle turn (standard or penalty). Always `0` on a banked turn. |
+| **`48–63`** | 16 | **`reserved`** | `0` | **Explicitly zeroed** — byte-aligned upper 16 bits reserved for future extensibility (turn duration is intentionally *not* logged). |
 
 ### 3.2 Firmware Capture Contract
 1. **`GameState` (`src/farkle/include/GameState.h`):** Add transient field `int lostAtRiskThisTurn = 0;` (reset in `GameState::reset()` and after logging in `EndOfTurnPhase`, mirroring `penaltyAppliedThisTurn`).
@@ -243,7 +246,7 @@ The UI adopts a **Crisp Modern Notebook / Classic Scorecard** aesthetic:
 * **Interactions:** Tap or hover a player pill to spotlight their line (dimming others); hover/tap any round to inspect the standings snapshot at that point in the game.
 
 #### 3. Highlights & Awards (Pluggable Awards Registry)
-* Fun, witty, editorial-style **Game Awards** (avoiding high-school/yearbook theming or terminology).
+* Fun, witty, editorial-style **Game Awards**.
 * **Extensible Architecture (`src/awards/registry.ts`):**
   ```ts
   export interface AwardCandidate {
@@ -251,8 +254,8 @@ The UI adopts a **Crisp Modern Notebook / Classic Scorecard** aesthetic:
     title: string;           // e.g., "Biggest Comeback"
     moniker: string;         // e.g., "The Comeback Kid"
     playerIndex: number;
-    statBadge: string;       // e.g., "Trailed by 3,450"
-    summary: string;         // e.g., "Rallied from 4th place in Round 9 to win."
+    statBadge: string;       // e.g., "Rallied +3,450 vs. leader"
+    summary: string;         // e.g., "Climbed from 4th place in Round 9 to finish 2nd."
     interestingness: number; // 0..100 normalized score for ranking
   }
 
@@ -269,13 +272,14 @@ The UI adopts a **Crisp Modern Notebook / Classic Scorecard** aesthetic:
   | Award | What It Measures | Minimum Eligibility |
   | :--- | :--- | :--- |
   | **Farkle Magnet** | Highest total Farkles (or highest Farkle %) | `≥ 3` Farkles |
-  | **Biggest Comeback** | Largest deficit overcome by the eventual winner | Trailed leader by `≥ 1,500` pts |
-  | **Flew Too Close to the Sun** | Single highest `lostAtRisk` on a busted turn | Lost `≥ 500` at risk |
+  | **Biggest Comeback** | Largest recovery by *any* player from their worst deficit / relative standing during the game (`worstDeficit - finalDeficit` & rank climb, not limited to the winner) | Recovered `≥ 1,500` pts vs. leader & climbed `≥ 1` place (2+ players) |
+  | **Icarus** | Single highest `lostAtRisk` on a busted turn | Lost `≥ 500` at risk |
   | **Left on the Table** | Most total `lostAtRisk` points burned across the game | Total lost `≥ 1,000` pts |
-  | **Steady Hand** | Lowest standard deviation across non-farkle turns (consistent grinder) | `≥ 4` banked turns |
-  | **All or Nothing** | Highest variance / boom-or-bust turn distribution | `≥ 4` banked turns & spread `≥ 1,000` |
+  | **Steady Hand** | Lowest non-farkle turn standard deviation (`σ`) relative to the rest of the table | `σ ≤ 0.65 × tableMedian(σ)` (2+ players, `≥ 4` banked turns sample-size floor) |
+  | **All or Nothing** | Highest non-farkle turn standard deviation (`σ`) relative to the rest of the table | `σ ≥ 1.35 × tableMedian(σ)` (2+ players, `≥ 4` banked turns sample-size floor) |
   | **Heavy Hitter** | Single largest banked turn of the game | `≥ 1,500` pts in one turn |
   | **Final-Round Heist** | Won by overtaking the Final-Round trigger player on the last turn | Winner != Final-Round trigger |
+  | **Went Down Swinging** | Sibling to *Final-Round Heist*: biggest final-round push by a non-winner who gave it their all and still fell short | Non-winner final-round turn `≥ 1,000` pts (banked or `lostAtRisk` push) |
   | **Heartbreaker** | Closest runner-up finish | Margin `≤ 500` pts (2+ players) |
   | **Late Bloomer** | Most consecutive Farkles before scoring their first banked points | `≥ 2` opening Farkles |
   | **Triple-Farkle Survivor** | Most `-1,000` penalties endured (bonus note if they still won!) | `≥ 1` penalty |
@@ -328,7 +332,7 @@ Phase 2 layers fresh, varied narrative awards on top of Phase 1 **without breaki
   ```
 * **Anti-Hallucination Contract:** The LLM **never** receives raw turn logs to sum or count. It receives *only* pre-verified stats, distribution shapes, and turning points computed by the deterministic engine, and is instructed to:
   1. Select the 4–6 most story-worthy moments/patterns for this specific game.
-  2. Write crisp, witty, warm game-night award titles and 1-sentence descriptions (explicitly avoiding high-school/yearbook clichés).
+  2. Write crisp, witty, warm game-night award titles and 1-sentence descriptions.
   3. Write a 2–3 sentence sportscaster-style game summary.
 * **Shared-Link Consistency (KV Cache):**
   * The Worker checks `KV.get(payloadHash)` first.
