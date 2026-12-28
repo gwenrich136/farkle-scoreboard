@@ -146,19 +146,12 @@ The game begins at the Startup menu (`Farkle!`) where players can resume an acti
 
 After the winner celebration, the device enters a continuous post-game loop.
 
-### 4.1 Game Replay & Upload (Parallel)
--   **Visual Replay:** The `LedProgressGrid` continuously replays the game's progress, showing how each player's score advanced throughout the session.
--   **Data Upload (Background/Interactive):** Simultaneously, the scoreboard attempts to connect via Bluetooth or WiFi to a paired phone.
-    -   The `TextDisplay` provides status updates (e.g., "CONNECTING...", "UPLOADING...").
-    -   If the upload is successful, the `TextDisplay` indicates this.
-    -   If the connection or upload fails, the `TextDisplay` presents a menu of options.
+### 4.1 Game Replay & Report Export (QR)
+-   **Visual Replay:** The `LedProgressGrid` continuously replays the game's progress, showing how each player's score advanced throughout the session (and dims while a QR code is actively displayed to avoid screen glare).
+-   **Game Report Export (Pure Data QR):** Rather than requiring Wi-Fi credentials or Bluetooth pairing, the scoreboard encodes the completed game directly into a compact, self-contained **QR code** displayed on the `240×240` `TextDisplay` (with rotary-encoder pagination if a marathon game spans multiple QR pages). Scanning the QR code with any phone opens the standalone web Game Report (traditional scoresheet, score-over-time graph, per-player stats, awards, and PDF/PNG/link sharing). See [`GAME_REPORT_AND_UPLOAD.md`](GAME_REPORT_AND_UPLOAD.md) for the complete wire format, pagination protocol, and web app specification.
 
-### 4.2 Post-Game Menu
--   **Access:** If the upload fails or the user wishes to perform another action, a menu is presented (using the `displaySelector` UI from pre-game).
--   **Options:** The menu includes, but is not limited to:
-    1.  "Retry Upload": Re-attempts the data upload.
-    2.  "Play Again": Leads to a "Reset Game?" confirmation.
--   **Navigation:** Users navigate this menu using `Up/Down` and select options with `BANK`.
+### 4.2 Post-Game Menu (Planned Redesign — Issue #191)
+-   **Note:** `PostGamePhase_V1` is a temporary frozen post-game screen. The full Post-Game experience (covering rankings, `LedProgressGrid` replay, Report QR export, and revisiting completed games from the archive) will be designed and built as a dedicated follow-up.
 -   **`LedProgressGrid` Behavior:** The `LedProgressGrid` continues its game replay animation independently while the user interacts with the `TextDisplay` menu.
 
 ### 4.3 Reset Game
