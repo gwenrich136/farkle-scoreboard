@@ -275,11 +275,11 @@ The UI adopts a **Crisp Modern Notebook / Classic Scorecard** aesthetic:
   | **Biggest Comeback** | Largest recovery by *any* player from their worst deficit / relative standing during the game (`worstDeficit - finalDeficit` & rank climb, not limited to the winner) | Recovered `≥ 1,500` pts vs. leader & climbed `≥ 1` place (2+ players) |
   | **Icarus** | Single highest `lostAtRisk` on a busted turn | Lost `≥ 500` at risk |
   | **Left on the Table** | Most total `lostAtRisk` points burned across the game | Total lost `≥ 1,000` pts |
-  | **Steady Hand** | Lowest non-farkle turn standard deviation (`σ`) relative to the rest of the table | `σ ≤ 0.65 × tableMedian(σ)` (2+ players, `≥ 4` banked turns sample-size floor) |
-  | **All or Nothing** | Highest non-farkle turn standard deviation (`σ`) relative to the rest of the table | `σ ≥ 1.35 × tableMedian(σ)` (2+ players, `≥ 4` banked turns sample-size floor) |
+  | **Steady Hand** | Lowest turn volatility relative to the table, evaluating both **farkle-included** `σ_all` (Farkles = `0`) and **non-farkle** `σ_banked` (consistently banking similar amounts without wild swings) | `σ_all ≤ 0.65 × tableMedian(σ_all)` or `σ_banked ≤ 0.65 × tableMedian(σ_banked)` (2+ players, `≥ 4` banked turns sample-size floor) |
+  | **All or Nothing** | Highest boom-or-bust volatility relative to the table, evaluating both **farkle-included** `σ_all` (mixing big turns with `0`s) and **non-farkle** `σ_banked` (wide spread between small and massive banks) | `σ_all ≥ 1.35 × tableMedian(σ_all)` or `σ_banked ≥ 1.35 × tableMedian(σ_banked)` (2+ players, `≥ 4` banked turns sample-size floor) |
   | **Heavy Hitter** | Single largest banked turn of the game | `≥ 1,500` pts in one turn |
   | **Final-Round Heist** | Won by overtaking the Final-Round trigger player on the last turn | Winner != Final-Round trigger |
-  | **Went Down Swinging** | Sibling to *Final-Round Heist*: biggest final-round push by a non-winner who gave it their all and still fell short | Non-winner final-round turn `≥ 1,000` pts (banked or `lostAtRisk` push) |
+  | **Went Down Swinging** | Sibling to *Final-Round Heist*: biggest final-round push by a non-winner who came up short. Evaluates `max(finalTurnBanked, finalTurnLostAtRisk)` so it supports both strict rules (rolling until busting) and house rules where players bank their accumulated final-turn points even on a bust | Non-winner final-round effort `≥ 1,000` pts (banked or `lostAtRisk`) |
   | **Heartbreaker** | Closest runner-up finish | Margin `≤ 500` pts (2+ players) |
   | **Late Bloomer** | Most consecutive Farkles before scoring their first banked points | `≥ 2` opening Farkles |
   | **Triple-Farkle Survivor** | Most `-1,000` penalties endured (bonus note if they still won!) | `≥ 1` penalty |
@@ -302,7 +302,7 @@ The UI adopts a **Crisp Modern Notebook / Classic Scorecard** aesthetic:
 #### 5. Per-Player Stats & Turn Distributions
 * Clean tabbed or expandable cards per player showing:
   * **Core Metrics:** Final Score & Rank, Banked Turns / Total Turns, Farkle Count & Rate (`%`), `-1,000` Penalties.
-  * **Distribution Stats:** Mean, Median, and Mode non-farkle turn; Best Single Turn; Longest Hot Streak & Cold Streak; Total & Max Lost At-Risk Points.
+  * **Distribution Stats:** Mean, Median, and Mode non-farkle turn; **two separate standard deviations**—`σ_banked` (non-farkle turns, measuring banking style) and `σ_all` (all turns with Farkles counted as `0`, measuring overall rollercoaster volatility); Best Single Turn; Longest Hot Streak & Cold Streak; Total & Max Lost At-Risk Points.
   * **Turn Score Histogram:** Compact horizontal/vertical bar distribution (e.g., `Farkle`, `50–300`, `350–600`, `650–1,000`, `1,050–1,500`, `1,550+`) visually explaining *why* a player earned distribution-based awards like *Steady Hand* or *All or Nothing*.
 
 ### 5.4 Synthetic Demo & QR Test Harness (`/demo`)
