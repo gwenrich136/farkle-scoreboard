@@ -104,6 +104,8 @@ The `journal.bin` is an append-only file where every turn is recorded as a singl
 | **27** | 1 | **Penalty** | Set to 1 if this turn resulted in a -1000 penalty. |
 | **28-31** | 4 | **Reserved** | Future flags (e.g., "Undo Triggered", "Bonus Roll"). |
 
+> **Planned Upgrade (64-Bit `TurnRecord` v2):** To capture `lostAtRisk` (unbanked points lost on a Farkle, bits `28–43`) while leaving bits `44–63` explicitly reserved for future extensibility, `journal.bin` is approved to migrate from 32-bit (`uint32_t`) to 64-bit (`uint64_t`) records. See [`GAME_REPORT_AND_UPLOAD.md`](GAME_REPORT_AND_UPLOAD.md#3-firmware-storage-upgrade-64-bit-turnrecord-journalbin-v2) for the exact target bit layout and firmware capture contract. This section will switch to the 64-bit spec once that firmware PR lands.
+
 ### Operations:
 - **Append:** Write 4 bytes to the end of the file.
 - **Undo:** 
