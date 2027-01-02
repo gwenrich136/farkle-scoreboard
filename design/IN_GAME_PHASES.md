@@ -46,7 +46,7 @@ This category handles user input for scoring, provides feedback through animatio
 *   **Why:** Implements the banking animation and the end-of-turn logic that follows.
 *   **Defined in:** `src/farkle/include/phases/BankingPhase.h` & `src/farkle/src/phases/BankingPhase.cpp`
 *   **Implementation Details:**
-    0.  **Reset Farkle Count:** The `onEnter()` method resets the current player's `farkle_count` to 0.
+    0.  **Reset Farkle Count & Lost At-Risk:** The `onEnter()` method resets the current player's `farkle_count` to 0 and defensively resets `state.lostAtRiskThisTurn = 0` so no stale value can leak onto a banked turn.
     1.  **Sound Effects:** Plays `SFX_BANKING` when entering the phase, and stops it when transitioning to `EndOfTurnPhase`.
     1.  **Animate Score Transfer:** While `state.atRiskScore > 0`, run the time-based animation logic using `deltaTime` and `SCORE_ANIMATION_SPEED * state.settings.getAnimationSpeedMultiplier()` (`0.5×` Slow, `1.0×` Normal, `1.5×` Fast) to incrementally move points from `state.atRiskScore` to the current player's banked score. Ignore all input during this stage (including `MAIN_MENU` via `canReturnToMainMenu() == false`).
     2.  **Transition:** Once `state.atRiskScore == 0`, the animation is complete and returns `game.getPhase<EndOfTurnPhase>()`.
@@ -55,7 +55,7 @@ This category handles user input for scoring, provides feedback through animatio
 *   **Why:** Implements the farkle animation and the end-of-turn logic.
 *   **Defined in:** `src/farkle/include/phases/FarklingPhase.h` & `src/farkle/src/phases/FarklingPhase.cpp`
 *   **Implementation Details:**
-    1.  **Increment Count:** The `onEnter()` method checks if `player.score > 0`. If true, it increments the `farkle_count`. If false (score is 0), the count is **not** incremented ("No Harm, No Foul").
+    1.  **Capture Lost At-Risk & Increment Count:** The `onEnter()` method captures `state.lostAtRiskThisTurn = (state.atRiskScore > 0) ? state.atRiskScore : 0;` before the drain animation reduces `state.atRiskScore` to `0`. It then checks if `player.score > 0`. If true, it increments the `farkle_count`. If false (score is 0), the count is **not** incremented ("No Harm, No Foul").
     2.  **Animate Score Loss:** The `update()` method runs a time-based animation using `FARKLE_DRAIN_SPEED * state.settings.getAnimationSpeedMultiplier()` to drain `state.atRiskScore` to 0. It ignores all input during the animation (including `MAIN_MENU` via `canReturnToMainMenu() == false`).
     3.  **Transition:** Once `state.atRiskScore == 0`, the animation is complete and returns `game.getPhase<EndOfTurnPhase>()`.
 
@@ -64,6 +64,7 @@ This category handles user input for scoring, provides feedback through animatio
 *   **Defined in:** `src/farkle/include/phases/PenaltyFarklingPhase.h` & `src/farkle/src/phases/PenaltyFarklingPhase.cpp`
 *   **Implementation Details:**
     1.  **Initialize & Reset:** The `onEnter()` method:
+        *   Captures `state.lostAtRiskThisTurn = (state.atRiskScore > 0) ? state.atRiskScore : 0;` **strictly before** `state.atRiskScore` is overwritten with the negative penalty.
         *   Calculates penalty: `min(1000, player.score)`.
         *   Sets `atRiskScore` to negative penalty (e.g., -1000).
         *   Resets the player's `farkle_count` to 0 immediately.
@@ -80,8 +81,8 @@ This category handles user input for scoring, provides feedback through animatio
     1.  **Wait for Dismissal:** The `update()` method waits for any button press (`input.action != NONE`), encoder rotation (`input.rotationDelta != 0`), or for a 3-second timeout (`m_elapsedTime >= END_OF_TURN_TIMEOUT_MS`, `3000` ms).
     2.  **Finalize Turn:** Once a button is pressed, the encoder is rotated, or the 3-second timeout occurs:
         a. Check if `!state.finalRoundTriggered` and if the current player's score is now `>= state.targetScore`. If so, set `state.finalRoundTriggered = true;`.
-        b. Pack the turn data (Score, Player Index, Farkle Count, Final Round flag, and Penalty flag) into a 32-bit `TurnRecord` and call `MemoryCard::appendTurnRecord()` to save the turn to the SD card's journal file (`journal.bin`).
-        c. Clear `state.penaltyAppliedThisTurn = false` and call `this->endTurn(state)` to advance `currentPlayerIndex`.
+        b. Clamp `state.lostAtRiskThisTurn` to `[0, TURN_RECORD_LOST_RISK_MAX]` (`0–65,535`), pack the turn data (Score, Player Index, Farkle Count, Final Round flag, Penalty flag, and Lost At-Risk) into a 64-bit `TurnRecord` (`uint64_t`), and call `MemoryCard::appendTurnRecord(uint64_t)` to save the 8-byte turn record to the SD card's journal file (`journal.bin`).
+        c. Clear `state.penaltyAppliedThisTurn = false` and `state.lostAtRiskThisTurn = 0` (both transient flags are also reset in `GameState::reset()`), and call `this->endTurn(state)` to advance `currentPlayerIndex`.
         d. `return game.getPhase<WaitingPhase>();`.
     3.  **Main Menu Guard:** Overrides `canReturnToMainMenu()` to return `false`, ensuring completed turns are always journaled through the normal dismissal path before the user exits to the main menu.
 

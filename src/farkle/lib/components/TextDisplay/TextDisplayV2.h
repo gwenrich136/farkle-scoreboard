@@ -20,7 +20,8 @@ enum class DisplayModeV2 {
     MESSAGE,
     SELECTION,
     HEAD_TO_HEAD,
-    COLOR_SELECTION
+    COLOR_SELECTION,
+    QR_CODE
 };
 
 /**
@@ -30,6 +31,7 @@ enum class DisplayModeV2 {
  *
  * Responsibilities:
  * - Render centered messages, selection screens, head-to-head leaderboards, and color selection readouts.
+ * - Render packed 1-bit-per-module QR codes with horizontal run merging and optional multi-page footers.
  * - Convert 16-bit HSV hues to RGB565 and 8-bit RGB hex strings for unified color identity.
  * - Cache rendered screen state to avoid redundant SPI redraws and support partial region updates.
  */
@@ -42,6 +44,7 @@ class TextDisplayV2
     void printSelectionScreen(const char* selectionTitle, const char* selectionItem, uint16_t hue = 0xFFFF);
     void printColorSelectionScreen(const char* title, uint16_t hue);
     void printHeadToHeadScreen(const char* p1Place, const std::string* p1Name, uint16_t p1Hue, const char* p2Place, const std::string* p2Name, uint16_t p2Hue);
+    void drawQRCode(const uint8_t* packedBits, int modules, uint8_t pageIndex = 0, uint8_t pageCount = 1);
 
     // Color conversion utilities
     static uint16_t colorHSVtoRGB565(uint16_t hue);
@@ -66,6 +69,12 @@ class TextDisplayV2
     const std::string* _lastP2Name;
     uint16_t _lastP2Hue;
 
+    // QR code state tracking
+    int _lastQrModules;
+    uint8_t _lastQrPageIndex;
+    uint8_t _lastQrPageCount;
+    uint32_t _lastQrHash;
+
     void eraseOldTextBoundingBox(const char* text);
     void eraseAlignedPlaceAndNameBoundingBox(const char* place, const char* name, const GFXfont* nameFont, const GFXfont* placeFont, int16_t baseCenterY);
     void drawAlignedPlaceAndName(const char* place, const char* name, uint16_t color, const GFXfont* nameFont, const GFXfont* placeFont, int16_t baseCenterY, int16_t& outY, uint16_t& outH);
@@ -74,6 +83,8 @@ class TextDisplayV2
     void drawSelectionArrows(int16_t itemY, uint16_t itemH);
     void drawArrow(int x, int y, bool up, uint16_t color);
     void drawCenteredText(const char* text, const GFXfont* font, uint16_t color, int16_t baselineY, int16_t* outX = nullptr, uint16_t* outW = nullptr, uint16_t* outH = nullptr);
+    static uint32_t computeBitmapHash(const uint8_t* packedBits, size_t byteLen);
+    static bool isQrModuleDark(const uint8_t* packedBits, int modules, int x, int y);
     static uint16_t hueToDegrees(uint16_t hue);
     static void colorHSVtoRGBFloat(uint16_t hue, float& outR, float& outG, float& outB);
 };

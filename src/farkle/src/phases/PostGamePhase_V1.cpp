@@ -16,22 +16,41 @@ void PostGamePhase_V1::onEnter(Game& game, GameState& state) {
         }
     }
     m_finalized = false;
+    m_qrReady = false;
+    m_qrMatrix = nullptr;
+    m_qrModules = 0;
+    m_qrPageCount = 0;
 }
 
 GamePhase* PostGamePhase_V1::onUpdate(Game& game, GameState& state, GameInput input, unsigned long deltaTime) {
-    // Finalize the game on the first update: write the archive CSV and clean up the partial directory.
+    // Finalize the game on the first update: capture the active ID before finalizeGame() clears it.
     if (!m_finalized) {
+        uint32_t archivedGameId = game.getMemoryCard().getActiveGameId();
         game.getMemoryCard().finalizeGame(state);
         game.getSoundPlayer().playRandomVictory();
         m_finalized = true;
+
+        GameReportEncoder& encoder = game.getReportEncoder();
+        if (archivedGameId > 0 &&
+            encoder.encodeArchivedGame(archivedGameId) &&
+            encoder.generateQRMatrix(POST_GAME_QR_PAGE_INDEX)) {
+            m_qrReady = true;
+            m_qrMatrix = encoder.getQRMatrix();
+            m_qrModules = encoder.getQRSize();
+            m_qrPageCount = encoder.getPageCount();
+        }
     }
     // Frozen state: ignore all input
     return this;
 }
 
 void PostGamePhase_V1::display(const GameState& state, const Displays& displays) {
-    // Display the winning player's name and freeze the grid/scores
-    displays.textDisplay.print(m_winnerMsg.c_str(), state.players[m_winnerIdx].hue);
+    // Render the Page 0 report QR when ready; otherwise fall back to the winner banner.
+    if (m_qrReady) {
+        displays.textDisplay.drawQRCode(m_qrMatrix, m_qrModules, POST_GAME_QR_PAGE_INDEX, m_qrPageCount);
+    } else {
+        displays.textDisplay.print(m_winnerMsg.c_str(), state.players[m_winnerIdx].hue);
+    }
 
     // Update scores on the 7-segments one last time
     displays.scoreDisplay.clear(ScoreDisplay::DisplayType::AT_RISK_SCORE);

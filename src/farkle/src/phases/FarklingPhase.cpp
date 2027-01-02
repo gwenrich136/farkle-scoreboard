@@ -6,6 +6,8 @@ const float FARKLE_DRAIN_SPEED = 1.0f;
 
 void FarklingPhase::onEnter(Game& game, GameState& state) {
     scoreMoveAccumulator = 0.0f;
+    // Capture unbanked points before the drain animation reduces atRiskScore to 0.
+    state.lostAtRiskThisTurn = (state.atRiskScore > 0) ? state.atRiskScore : 0;
     game.getSoundPlayer().play(SoundEffect::SFX_FARKLE);
     // No Harm, No Foul: only increment farkle_count if the player has points to lose.
     if (state.players[state.currentPlayerIndex].score > 0) {

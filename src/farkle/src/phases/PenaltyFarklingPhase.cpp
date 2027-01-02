@@ -12,6 +12,9 @@ void PenaltyFarklingPhase::onEnter(Game& game, GameState& state) {
     scoreMoveAccumulator = 0.0f;
     game.getSoundPlayer().play(SoundEffect::SFX_PENALTY_FARKLE);
 
+    // Capture unbanked points strictly before overwriting atRiskScore with the negative penalty.
+    state.lostAtRiskThisTurn = (state.atRiskScore > 0) ? state.atRiskScore : 0;
+
     // Calculate penalty: min(1000, player.score)
     state.atRiskScore = -1 * std::min(1000, state.players[state.currentPlayerIndex].score);
 

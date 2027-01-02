@@ -35,8 +35,28 @@
 #define RGB565_RB_MAX_FLOAT 31.0f
 #define RGB565_G_MAX_FLOAT 63.0f
 
+// QR code layout
+#define QR_MIN_QUIET_PX 6
+#define QR_PAGE_FOOTER_HEIGHT_PX 18
+#define QR_FOOTER_BASELINE_OFFSET_PX 4
+#define QR_FOOTER_BUFFER_SIZE 12
+#define QR_BITS_PER_BYTE 8
+#define QR_BYTE_SHIFT 3
+#define QR_BIT_MASK 7
+
+// FNV-1a 32-bit hash constants
+#define FNV1A_OFFSET_BASIS 2166136261u
+#define FNV1A_PRIME 16777619u
+
 TextDisplayV2::TextDisplayV2(int cs, int dc, int res, int blk)
-    : _display(cs, dc, res), _blkPin(blk), _currentMode(DisplayModeV2::NONE), _lastHue(0xFFFF)
+    : _display(cs, dc, res),
+      _blkPin(blk),
+      _currentMode(DisplayModeV2::NONE),
+      _lastHue(0xFFFF),
+      _lastQrModules(0),
+      _lastQrPageIndex(0),
+      _lastQrPageCount(0),
+      _lastQrHash(0)
 {
     _lastMessage[0] = '\0';
     _lastTitle[0] = '\0';
@@ -246,6 +266,83 @@ void TextDisplayV2::printHeadToHeadScreen(const char* p1Place, const std::string
         drawAlignedPlaceAndName(p2Place, p2Name->c_str(), c2, &FreeSans12pt7b, &FreeSans9pt7b, (LCD_HEIGHT / 4) * 3, p2Y, p2H);
         drawSelectionArrows(p2Y, p2H);
     }
+}
+
+void TextDisplayV2::drawQRCode(const uint8_t* packedBits, int modules, uint8_t pageIndex, uint8_t pageCount)
+{
+    if (packedBits == nullptr || modules <= 0 || pageCount == 0) {
+        return;
+    }
+
+    const size_t totalBits = static_cast<size_t>(modules) * static_cast<size_t>(modules);
+    const size_t byteLen = (totalBits + (QR_BITS_PER_BYTE - 1)) / QR_BITS_PER_BYTE;
+    const uint32_t hash = computeBitmapHash(packedBits, byteLen);
+
+    if (_currentMode == DisplayModeV2::QR_CODE &&
+        _lastQrModules == modules &&
+        _lastQrPageIndex == pageIndex &&
+        _lastQrPageCount == pageCount &&
+        _lastQrHash == hash) {
+        return;
+    }
+
+    const bool showFooter = (pageCount > 1);
+    const int canvasH = showFooter ? (LCD_HEIGHT - QR_PAGE_FOOTER_HEIGHT_PX) : LCD_HEIGHT;
+    const int availW = LCD_WIDTH - (2 * QR_MIN_QUIET_PX);
+    const int availH = canvasH - (2 * QR_MIN_QUIET_PX);
+    const int minAvail = (availW < availH) ? availW : availH;
+    const int scale = minAvail / modules;
+    if (scale < 1) {
+        return;
+    }
+
+    const int qrPx = modules * scale;
+    const int originX = (LCD_WIDTH - qrPx) / 2;
+    const int originY = (canvasH - qrPx) / 2;
+
+    _display.fillScreen(ST77XX_WHITE);
+
+    for (int y = 0; y < modules; y++) {
+        int x = 0;
+        while (x < modules) {
+            if (!isQrModuleDark(packedBits, modules, x, y)) {
+                x++;
+                continue;
+            }
+            const int runStart = x;
+            while (x < modules && isQrModuleDark(packedBits, modules, x, y)) {
+                x++;
+            }
+            const int runLen = x - runStart;
+            _display.fillRect(originX + (runStart * scale), originY + (y * scale), runLen * scale, scale, ST77XX_BLACK);
+        }
+    }
+
+    if (showFooter) {
+        char footerStr[QR_FOOTER_BUFFER_SIZE];
+        snprintf(footerStr, sizeof(footerStr), "%u / %u", static_cast<unsigned>(pageIndex) + 1u, static_cast<unsigned>(pageCount));
+        drawCenteredText(footerStr, &FreeSans9pt7b, ST77XX_BLACK, LCD_HEIGHT - QR_FOOTER_BASELINE_OFFSET_PX);
+    }
+
+    _currentMode = DisplayModeV2::QR_CODE;
+    _lastQrModules = modules;
+    _lastQrPageIndex = pageIndex;
+    _lastQrPageCount = pageCount;
+    _lastQrHash = hash;
+}
+
+uint32_t TextDisplayV2::computeBitmapHash(const uint8_t* packedBits, size_t byteLen) {
+    uint32_t hash = FNV1A_OFFSET_BASIS;
+    for (size_t i = 0; i < byteLen; i++) {
+        hash ^= static_cast<uint32_t>(packedBits[i]);
+        hash *= FNV1A_PRIME;
+    }
+    return hash;
+}
+
+bool TextDisplayV2::isQrModuleDark(const uint8_t* packedBits, int modules, int x, int y) {
+    const size_t bitIdx = (static_cast<size_t>(y) * static_cast<size_t>(modules)) + static_cast<size_t>(x);
+    return ((packedBits[bitIdx >> QR_BYTE_SHIFT] >> (bitIdx & QR_BIT_MASK)) & 1u) != 0;
 }
 
 void TextDisplayV2::eraseOldTextBoundingBox(const char* text) {

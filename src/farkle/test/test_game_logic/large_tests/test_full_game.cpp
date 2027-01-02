@@ -457,6 +457,113 @@ void test_FullGame_SystemSoundsTriggered() {
     TEST_ASSERT_EQUAL_INT(SFX_RESUME_GAME, game2.soundPlayer.last_played_effect);
 }
 
+#define POST_GAME_TEST_PLAYER_COUNT 2
+#define POST_GAME_TEST_LEADER_INDEX 0
+#define POST_GAME_TEST_PRE_FINAL_SCORE 9500
+#define POST_GAME_TEST_EXPECTED_GAME_ID 42U
+#define POST_GAME_TEST_CLEARED_GAME_ID 0U
+#define POST_GAME_TEST_EXPECTED_QR_PAGE_INDEX 0U
+#define POST_GAME_TEST_EXPECTED_SINGLE_CALL 1
+#define POST_GAME_TEST_EXPECTED_ZERO_CALLS 0
+#define POST_GAME_TEST_EXPECTED_QR_MODULES 57
+#define POST_GAME_TEST_EXPECTED_QR_PAGE_COUNT 2
+#define POST_GAME_TEST_IDLE_LOOPS 3
+#define POST_GAME_TEST_WINNER_SUFFIX " WINS!"
+
+// Helper that plays a 2-player game up to the frame that enters PostGamePhase_V1.
+static void finishTwoPlayerGameIntoPostGame(Game& game) {
+    simulatePregameFlow(game, POST_GAME_TEST_PLAYER_COUNT);
+    TEST_ASSERT_TRUE(game.getMemoryCard().getActiveGameId() == POST_GAME_TEST_EXPECTED_GAME_ID);
+
+    game.state.players[POST_GAME_TEST_LEADER_INDEX].score = POST_GAME_TEST_PRE_FINAL_SCORE;
+    simulateButtonPress(game, ButtonAction::PLUS_500);
+    simulateButtonPress(game, ButtonAction::BANK);
+    waitForScoreAnimation(game);
+    simulateButtonPress(game, ButtonAction::CLEAR); // Trigger final round
+    TEST_ASSERT_TRUE(game.state.finalRoundTriggered);
+
+    // Player 1 ends the final round with a Farkle.
+    simulateButtonPress(game, ButtonAction::FARKLE);
+    simulateNoAction(game);
+    simulateButtonPress(game, ButtonAction::CLEAR);
+
+    // WaitingPhase transitions into PostGamePhase_V1 on this loop (onEnter runs before first onUpdate).
+    simulateNoAction(game);
+    TEST_ASSERT_EQUAL_PTR(game.getPhase<PostGamePhase_V1>(), game.currentPhase);
+}
+
+// Verifies PostGamePhase_V1 captures the pre-finalization game ID (not 0), encodes and generates
+// Page 0 QR matrix exactly once across multiple idle frames, and passes page 0/modules/pageCount to drawQRCode.
+void test_PostGame_EncodesAndDisplaysPage0QROnce() {
+    Game game;
+    game.getReportEncoder().mock_qrSize = POST_GAME_TEST_EXPECTED_QR_MODULES;
+    game.getReportEncoder().mock_pageCount = POST_GAME_TEST_EXPECTED_QR_PAGE_COUNT;
+
+    finishTwoPlayerGameIntoPostGame(game);
+
+    // Run multiple PostGamePhase_V1 loops to trigger first-update finalization and repeated idle frames.
+    for (int i = 0; i < POST_GAME_TEST_IDLE_LOOPS; ++i) {
+        simulateNoAction(game);
+    }
+
+    TEST_ASSERT_TRUE(game.getMemoryCard().mock_finalizeGame_called);
+    TEST_ASSERT_TRUE(game.getMemoryCard().getActiveGameId() == POST_GAME_TEST_CLEARED_GAME_ID);
+
+    TEST_ASSERT_TRUE(game.getReportEncoder().mock_encodeArchivedGame_called);
+    TEST_ASSERT_EQUAL_INT(POST_GAME_TEST_EXPECTED_SINGLE_CALL, game.getReportEncoder().mock_encodeArchivedGame_callCount);
+    TEST_ASSERT_TRUE(game.getReportEncoder().mock_encodeArchivedGame_lastGameId == POST_GAME_TEST_EXPECTED_GAME_ID);
+
+    TEST_ASSERT_TRUE(game.getReportEncoder().mock_generateQRMatrix_called);
+    TEST_ASSERT_EQUAL_INT(POST_GAME_TEST_EXPECTED_SINGLE_CALL, game.getReportEncoder().mock_generateQRMatrix_callCount);
+    TEST_ASSERT_TRUE(game.getReportEncoder().mock_generateQRMatrix_lastPageIndex == POST_GAME_TEST_EXPECTED_QR_PAGE_INDEX);
+
+    TEST_ASSERT_TRUE(game.textDisplay.qrCode_called);
+    TEST_ASSERT_EQUAL_INT(POST_GAME_TEST_EXPECTED_QR_MODULES, game.textDisplay.captured_qrModules);
+    TEST_ASSERT_TRUE(game.textDisplay.captured_qrPageIndex == POST_GAME_TEST_EXPECTED_QR_PAGE_INDEX);
+    TEST_ASSERT_TRUE(game.textDisplay.captured_qrPageCount == POST_GAME_TEST_EXPECTED_QR_PAGE_COUNT);
+    TEST_ASSERT_EQUAL_PTR(game.getReportEncoder().getQRMatrix(), game.textDisplay.captured_qrBitsPtr);
+}
+
+// Verifies that when encodeArchivedGame fails, QR generation and drawQRCode are skipped
+// and display() falls back cleanly to the "<Winner> WINS!" text banner.
+void test_PostGame_QREncodeFailureFallsBackToWinnerText() {
+    Game game;
+    game.getReportEncoder().mock_encodeArchivedGame_result = false;
+
+    finishTwoPlayerGameIntoPostGame(game);
+    std::string expectedWinnerMsg = game.state.players[POST_GAME_TEST_LEADER_INDEX].name + POST_GAME_TEST_WINNER_SUFFIX;
+
+    for (int i = 0; i < POST_GAME_TEST_IDLE_LOOPS; ++i) {
+        simulateNoAction(game);
+    }
+
+    TEST_ASSERT_TRUE(game.getMemoryCard().mock_finalizeGame_called);
+    TEST_ASSERT_TRUE(game.getReportEncoder().mock_encodeArchivedGame_called);
+    TEST_ASSERT_EQUAL_INT(POST_GAME_TEST_EXPECTED_SINGLE_CALL, game.getReportEncoder().mock_encodeArchivedGame_callCount);
+    TEST_ASSERT_TRUE(game.getReportEncoder().mock_encodeArchivedGame_lastGameId == POST_GAME_TEST_EXPECTED_GAME_ID);
+
+    TEST_ASSERT_FALSE(game.getReportEncoder().mock_generateQRMatrix_called);
+    TEST_ASSERT_EQUAL_INT(POST_GAME_TEST_EXPECTED_ZERO_CALLS, game.getReportEncoder().mock_generateQRMatrix_callCount);
+    TEST_ASSERT_FALSE(game.textDisplay.qrCode_called);
+    TEST_ASSERT_EQUAL_STRING(expectedWinnerMsg.c_str(), game.textDisplay.captured_message.c_str());
+}
+
+// Verifies Hold-CLEAR 2s (ButtonAction::MAIN_MENU) still exits cleanly to StartupPhase
+// once finalization and Page 0 QR generation have completed.
+void test_PostGame_QRStateAllowsMainMenuExitAfterFinalization() {
+    Game game;
+    finishTwoPlayerGameIntoPostGame(game);
+
+    // Run one PostGamePhase_V1 update so finalization and QR setup complete.
+    simulateNoAction(game);
+    TEST_ASSERT_TRUE(game.getMemoryCard().mock_finalizeGame_called);
+    TEST_ASSERT_TRUE(game.textDisplay.qrCode_called);
+    TEST_ASSERT_TRUE(game.currentPhase->canReturnToMainMenu());
+
+    simulateButtonPress(game, ButtonAction::MAIN_MENU);
+    TEST_ASSERT_EQUAL_PTR(game.getPhase<StartupPhase>(), game.currentPhase);
+}
+
 void run_full_game_tests() {
     RUN_TEST(test_FullGame_StandardGame);
     RUN_TEST(test_FullGame_TripleFarkle);
@@ -465,6 +572,9 @@ void run_full_game_tests() {
     RUN_TEST(test_FullGame_FinalRoundBlinking);
     RUN_TEST(test_FullGame_ScoreToggle);
     RUN_TEST(test_PostGame_FinalizeCalledOnce);
+    RUN_TEST(test_PostGame_EncodesAndDisplaysPage0QROnce);
+    RUN_TEST(test_PostGame_QREncodeFailureFallsBackToWinnerText);
+    RUN_TEST(test_PostGame_QRStateAllowsMainMenuExitAfterFinalization);
     RUN_TEST(test_FullGame_ResumeActiveGame);
     RUN_TEST(test_FullGame_ResumeActiveGame_GridInitialization);
     RUN_TEST(test_FullGame_AllGameSoundsTriggered);

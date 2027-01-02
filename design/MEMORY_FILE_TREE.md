@@ -17,7 +17,7 @@ The SD card is organized into three main areas: system configuration, the global
 /partial/                  # Folders for games currently in progress
     └── [ID]/              # e.g., /partial/00000042/
         ├── meta.jsn       # Game configuration (Target, Players, Hues, completed flag)
-        └── journal.bin    # 32-bit raw binary turn records
+        └── journal.bin    # 64-bit raw binary turn records
 /archive/                  # Folders for completed games (same structure as /partial/)
     └── [ID]/              # e.g., /archive/00000042/
         ├── meta.jsn       # Same format as partial, with "completed": true
@@ -91,38 +91,41 @@ The `completed` field is a boolean that distinguishes partial (in-progress) game
 ---
 
 ## 4. The Journal Record (`journal.bin`)
-The `journal.bin` is an append-only file where every turn is recorded as a single **32-bit unsigned integer**. This format is optimized for the Uno R4's 32-bit architecture.
+The `journal.bin` is an append-only file where every turn is recorded as a single **64-bit unsigned integer** (`uint64_t`, 8 bytes per turn; `TURN_RECORD_SIZE = sizeof(uint64_t)`). Aligning `lostAtRisk` to bits `32–47` keeps the lower 32-bit word (`0–31`) bit-for-bit identical to v1 while avoiding cross-word bit-shifting on 32-bit MCUs.
 
-### Bit-Packing Specification (32-bit)
+> **Compatibility Note:** Because the project is still in early prototyping, backwards compatibility with legacy 32-bit `journal.bin` files is intentionally omitted. Existing SD card game folders should be wiped when upgrading firmware to the 64-bit v2 record format. See [`GAME_REPORT_AND_UPLOAD.md`](GAME_REPORT_AND_UPLOAD.md#3-firmware-storage-upgrade-64-bit-turnrecord-journalbin-v2) for the companion capture contract and report pipeline.
 
-| Bits | Width | Field | Description |
-| :--- | :--- | :--- | :--- |
-| **0-19** | 20 | **Score** | Literal banked score (Max: 1,048,575). *Note: Farkle rules ensure total score cannot drop below zero.* |
-| **20-23** | 4 | **Player Index** | The 0-based index of the player (0-15). |
-| **24-25** | 2 | **Farkle Count** | Consecutive farkles at end of turn (0, 1, or 2). |
-| **26** | 1 | **Final Round** | Set to 1 if this turn triggered the Final Round. |
-| **27** | 1 | **Penalty** | Set to 1 if this turn resulted in a -1000 penalty. |
-| **28-31** | 4 | **Reserved** | Future flags (e.g., "Undo Triggered", "Bonus Roll"). |
+### Bit-Packing Specification (64-bit)
 
-> **Planned Upgrade (64-Bit `TurnRecord` v2):** To capture `lostAtRisk` (unbanked points lost on a Farkle, byte-aligned in bits `32–47`) while keeping bits `28–31` (reserved flags) and `48–63` (reserved upper halfword) explicitly zeroed for future extensibility, `journal.bin` is approved to migrate from 32-bit (`uint32_t`) to 64-bit (`uint64_t`) records. See [`GAME_REPORT_AND_UPLOAD.md`](GAME_REPORT_AND_UPLOAD.md#3-firmware-storage-upgrade-64-bit-turnrecord-journalbin-v2) for the exact target bit layout and firmware capture contract. This section will switch to the 64-bit spec once that firmware PR lands.
+| Bits | Width | Field | Type / Range | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| **`0–19`** | 20 | **`score`** | `0–1,048,575` | Player's literal cumulative banked score at end of turn. *(`TurnRecord::pack()` clamps negative inputs to `0`.)* |
+| **`20–23`** | 4 | **`playerIndex`** | `0–15` | 0-based index of the player who took this turn. |
+| **`24–25`** | 2 | **`farkleCount`** | `0–2` | Consecutive farkles at end of turn (resets to `0` on bank or 3rd-farkle penalty). |
+| **`26`** | 1 | **`finalRound`** | `0 / 1` | Set to `1` if the Final Round has been triggered on or before this turn. |
+| **`27`** | 1 | **`penalty`** | `0 / 1` | Set to `1` if this turn triggered the `-1,000` 3rd-consecutive-farkle penalty. |
+| **`28–31`** | 4 | **`reservedFlags`** | `0` | **Explicitly zeroed** — reserved for future per-turn boolean flags. |
+| **`32–47`** | 16 | **`lostAtRisk`** | `uint16_t` (`0–65,535`) | Unbanked `atRiskScore` lost on a Farkle turn (standard or penalty). Always `0` on a banked turn. |
+| **`48–63`** | 16 | **`reserved`** | `0` | **Explicitly zeroed** — byte-aligned upper 16 bits reserved for future extensibility. |
 
 ### Operations:
-- **Append:** Write 4 bytes to the end of the file.
-- **Undo:** 
-    1. Read the last 4-byte record to identify the player.
-    2. Truncate the file by exactly 4 bytes.
-    3. Scan the `journal.bin` backwards to find the *most recent* previous record for that same player.
-    4. Return that player's previous score and farkle count (or 0 if no prior records exist).
-- **Resume:** Read the file from start to finish. For each record, update the corresponding player's score and farkle count in `GameState`. The last record in the file determines whose turn was just completed; the *next* player in the `meta.jsn` sequence is the current active player.
-- **Snapshot Preview:** Jump to the end of the file and read backwards 4 bytes at a time. Update the preview score for a player if they haven't been seen yet. Stop reading once a record for all `N` players has been found, or the beginning of the file is reached (handling early-game states where not everyone has taken a turn).
+- **Append:** Write 8 bytes (`TURN_RECORD_SIZE = sizeof(uint64_t)`) to the end of the file via `MemoryCard::appendTurnRecord(uint64_t)`.
+- **Undo:**
+    1. Sanitize any trailing torn write via `_sanitizeJournalTornWrite()` so `journal.bin` ends on an 8-byte boundary.
+    2. Read the last 8-byte record to identify the player.
+    3. Truncate the file by stripping the last complete 8-byte record (`TURN_RECORD_SIZE`, also safely handling any trailing torn bytes without underflow in `_truncateLastJournalRecord()`).
+    4. Scan `journal.bin` backwards in 8-byte steps (with safe signed/unsigned bounds checks and full `sizeof(uint64_t)` reads) to find the *most recent* previous record for that same player.
+    5. Return that player's previous score and farkle count (or `0` if no prior records exist).
+- **Resume / Replay:** Sanitize any trailing torn write via `_sanitizeJournalTornWrite()`, then read the file from start to finish in 8-byte records using `TurnRecord::unpack*` helpers. For each record, update the corresponding player's score and farkle count in `GameState`. The last record in the file determines whose turn was just completed and restores `finalRoundTriggered`; the *next* player in the `meta.jsn` sequence is the current active player.
+- **Snapshot Preview:** Jump to the end of the file (aligned to 8-byte `TURN_RECORD_SIZE` boundaries) and read backwards 8 bytes at a time. Update the preview score for a player if they haven't been seen yet. Stop reading once a record for all `N` players has been found, or the beginning of the file is reached (handling early-game states where not everyone has taken a turn).
 
 ---
 
 ## 5. Data Integrity & Recovery
-- **Torn Write Protection:** On boot, the `MemoryCard` component checks if `journal.bin` size is a multiple of 4. If not, it truncates the file to the last 4-byte boundary.
+- **Torn Write Protection:** Via `_sanitizeJournalTornWrite()` (called in `hasActiveGame()` on boot recovery when `_activeGameId > 0`, `replayGameJournal()`, and `undoLastTurn()`), `MemoryCard` checks if `journal.bin` size is a multiple of `TURN_RECORD_SIZE` (8 bytes). When `journal.bin` is missing or already 8-byte aligned, it is a fast-path no-op. Otherwise, it rewrites only the complete `(fileSize / TURN_RECORD_SIZE) * TURN_RECORD_SIZE` bytes through the 8.3-compliant temp file `/partial/%08lu/journal.tmp`, replaces `journal.bin`, and removes the temp file (files shorter than 8 bytes truncate cleanly to `0` bytes).
 - **Finalization (Copy-Mark-Delete):** When a game is won, the finalization process:
     1. Creates the `/archive/[ID]/` directory.
-    2. Copies `journal.bin` from `/partial/[ID]/` to `/archive/[ID]/`.
+    2. Copies complete 8-byte records from `/partial/[ID]/journal.bin` to `/archive/[ID]/journal.bin`.
     3. Rewrites `meta.jsn` into `/archive/[ID]/` with `"completed": true`.
     4. Deletes `/partial/[ID]/journal.bin`, `/partial/[ID]/meta.jsn`, and the `/partial/[ID]/` directory.
     5. Deletes `sys/curr_id.txt`.

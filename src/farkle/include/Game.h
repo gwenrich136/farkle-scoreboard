@@ -30,6 +30,7 @@
 #include "TextDisplayV2.h"
 #include "MemoryCard.h"
 #include "SoundPlayer.h"
+#include "GameReportEncoder.h"
 
 class Game {
 public:
@@ -68,6 +69,7 @@ public:
     void applyBrightnessScale(float scale);
     MemoryCard& getMemoryCard() { return memoryCard; }
     SoundPlayer& getSoundPlayer() { return soundPlayer; }
+    GameReportEncoder& getReportEncoder() { return reportEncoder; }
 
 #ifdef UNIT_TEST
 public:
@@ -104,6 +106,7 @@ private:
     TextDisplayV2 textDisplay;
     MemoryCard memoryCard;
     SoundPlayer soundPlayer;
+    GameReportEncoder reportEncoder;
 };
 
 #endif

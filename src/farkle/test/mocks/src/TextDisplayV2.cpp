@@ -4,7 +4,13 @@ TextDisplayV2::TextDisplayV2(int cs, int dc, int res, int blk)
     : captured_hue(0xFFFF),
       colorSelection_called(false),
       colorSelection_callCount(0),
-      captured_colorSelectionHue(0) {
+      captured_colorSelectionHue(0),
+      qrCode_called(false),
+      qrCode_callCount(0),
+      captured_qrModules(0),
+      captured_qrPageIndex(0),
+      captured_qrPageCount(0),
+      captured_qrBitsPtr(nullptr) {
     // Constructor can be empty for the mock
 }
 
@@ -39,4 +45,13 @@ void TextDisplayV2::printHeadToHeadScreen(const char* p1Place, const std::string
     captured_p1Hue = p1Hue;
     captured_p2Place = p2Place;
     captured_p2Hue = p2Hue;
+}
+
+void TextDisplayV2::drawQRCode(const uint8_t* packedBits, int modules, uint8_t pageIndex, uint8_t pageCount) {
+    qrCode_called = true;
+    qrCode_callCount++;
+    captured_qrBitsPtr = packedBits;
+    captured_qrModules = modules;
+    captured_qrPageIndex = pageIndex;
+    captured_qrPageCount = pageCount;
 }
