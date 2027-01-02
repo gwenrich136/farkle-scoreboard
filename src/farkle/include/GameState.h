@@ -39,9 +39,10 @@ struct GameState {
     int currentCompetitorRank;
     ScoreDisplayMode currentPlayerScoreMode;
     bool penaltyAppliedThisTurn;
+    int lostAtRiskThisTurn; // Transient: unbanked points lost on a Farkle or penalty turn.
     Settings settings;
 
-    GameState() : atRiskScore(0), currentPlayerIndex(0), finalRoundTriggered(false), targetScore(DEFAULT_TARGET_SCORE), scoresVersion(1), prospectiveFirstHue(std::nullopt), currentCompetitorRank(0), currentPlayerScoreMode(ScoreDisplayMode::BANKED), penaltyAppliedThisTurn(false) {}
+    GameState() : atRiskScore(0), currentPlayerIndex(0), finalRoundTriggered(false), targetScore(DEFAULT_TARGET_SCORE), scoresVersion(1), prospectiveFirstHue(std::nullopt), currentCompetitorRank(0), currentPlayerScoreMode(ScoreDisplayMode::BANKED), penaltyAppliedThisTurn(false), lostAtRiskThisTurn(0) {}
 
     void reset() {
         players.clear();
@@ -55,6 +56,7 @@ struct GameState {
         currentCompetitorRank = 0;
         currentPlayerScoreMode = ScoreDisplayMode::BANKED;
         penaltyAppliedThisTurn = false;
+        lostAtRiskThisTurn = 0;
         // Preserve global device settings across new/resumed games.
     }
 

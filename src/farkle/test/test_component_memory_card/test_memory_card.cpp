@@ -140,15 +140,15 @@ void test_MemoryCard_ReplayGameJournal() {
     File fjnl = SD.open("/partial/00000042/journal.bin", FILE_WRITE);
     // Write turns:
     // Turn 1: Alice scores 300, 0 farkles
-    uint32_t rec1 = TurnRecord::pack(300, 0, 0, false, false);
+    uint64_t rec1 = TurnRecord::pack(300, 0, 0, false, false);
     fjnl.write((const uint8_t*)&rec1, sizeof(rec1));
     // Turn 2: Bob scores 500, 1 farkle
-    uint32_t rec2 = TurnRecord::pack(500, 1, 1, false, false);
+    uint64_t rec2 = TurnRecord::pack(500, 1, 1, false, false);
     fjnl.write((const uint8_t*)&rec2, sizeof(rec2));
     // Turn 3: Alice scores 400 (total 400, but the journal stores literal score bank at that time), wait, journal stores *literal banked score* as per MEMORY_FILE_TREE.md.
     // Wait, the doc says "Literal banked score. Note: Farkle rules ensure total score cannot drop below zero."
     // It means the journal stores the total absolute score of the player at the end of their turn!
-    uint32_t rec3 = TurnRecord::pack(700, 0, 0, false, false); // Alice total now 700
+    uint64_t rec3 = TurnRecord::pack(700, 0, 0, false, false); // Alice total now 700
     fjnl.write((const uint8_t*)&rec3, sizeof(rec3));
     fjnl.close();
 
@@ -264,7 +264,7 @@ void test_MemoryCard_FinalizeGame_UnifiedFormat() {
 
     // Write partial journal
     File fjnl = SD.open("/partial/00000042/journal.bin", FILE_WRITE);
-    uint32_t rec1 = TurnRecord::pack(500, 0, 0, false, false);
+    uint64_t rec1 = TurnRecord::pack(500, 0, 0, false, false);
     fjnl.write((const uint8_t*)&rec1, sizeof(rec1));
     fjnl.close();
 
@@ -294,12 +294,12 @@ void test_MemoryCard_FinalizeGame_UnifiedFormat() {
 
     // Check archive journal
     File farchJnl = SD.open("/archive/00000042/journal.bin", FILE_READ);
-    uint32_t readRec;
+    uint64_t readRec = 0;
     size_t bytesRead = farchJnl.read((uint8_t*)&readRec, sizeof(readRec));
     farchJnl.close();
 
-    TEST_ASSERT_EQUAL_INT(sizeof(uint32_t), bytesRead);
-    TEST_ASSERT_EQUAL_HEX32(rec1, readRec);
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(TURN_RECORD_SIZE), static_cast<int>(bytesRead));
+    TEST_ASSERT_TRUE(rec1 == readRec);
 }
 
 #define TEST_SYS_DIR "/sys"
@@ -479,6 +479,262 @@ void test_MemoryCard_UnreservePlayer() {
     TEST_ASSERT_EQUAL_STRING("Bob,5", l2.c_str());
 }
 
+#define TEST_JOURNAL_CURR_ID_PATH "/sys/curr_id.txt"
+#define TEST_JOURNAL_GAME_ID_STR "00000042"
+#define TEST_JOURNAL_GAME_ID_NUM 42
+#define TEST_JOURNAL_PARTIAL_DIR "/partial"
+#define TEST_JOURNAL_GAME_DIR "/partial/00000042"
+#define TEST_JOURNAL_PATH "/partial/00000042/journal.bin"
+#define TEST_JOURNAL_TMP_PATH "/partial/00000042/journal.tmp"
+#define TEST_JOURNAL_ARCHIVE_PATH "/archive/00000042/journal.bin"
+#define TEST_JOURNAL_TARGET_SCORE 10000
+#define TEST_JOURNAL_PLAYER_HUE_DEFAULT 100
+#define TEST_JOURNAL_PLAYER_ALICE 0
+#define TEST_JOURNAL_PLAYER_BOB 1
+#define TEST_JOURNAL_FARKLES_NONE 0
+#define TEST_JOURNAL_FARKLES_ONE 1
+#define TEST_JOURNAL_FARKLES_TWO 2
+#define TEST_JOURNAL_SCORE_ALICE_T1 1200
+#define TEST_JOURNAL_SCORE_BOB_T1 850
+#define TEST_JOURNAL_SCORE_ALICE_T2 2200
+#define TEST_JOURNAL_LOST_RISK_FARKLE 1450
+#define TEST_JOURNAL_LOST_RISK_ZERO 0
+#define TEST_JOURNAL_RESERVED_FLAGS_MASK 0xF0000000ULL
+#define TEST_JOURNAL_RESERVED_UPPER_MASK 0xFFFF000000000000ULL
+#define TEST_JOURNAL_EXPECTED_ZERO 0ULL
+#define TEST_JOURNAL_RECORD_COUNT_ONE 1
+#define TEST_JOURNAL_RECORD_COUNT_TWO 2
+#define TEST_JOURNAL_RECORD_COUNT_THREE 3
+#define TEST_JOURNAL_TORN_TAIL_BYTES 5
+#define TEST_JOURNAL_TORN_BYTE_FILL 0xA5
+#define TEST_JOURNAL_EXPECTED_EMPTY 0
+
+// Helper to create an active game directory and curr_id.txt without triggering SD.begin().
+static void setupActiveTestGame() {
+    SD.mkdir(TEST_SYS_DIR);
+    File fid = SD.open(TEST_JOURNAL_CURR_ID_PATH, FILE_WRITE);
+    fid.println(TEST_JOURNAL_GAME_ID_STR);
+    fid.close();
+    SD.mkdir(TEST_JOURNAL_PARTIAL_DIR);
+    SD.mkdir(TEST_JOURNAL_GAME_DIR);
+    TEST_ASSERT_TRUE(card.hasActiveGame());
+}
+
+// Helper to inspect the current byte size of the partial journal file.
+static uint32_t getPartialJournalSize() {
+    File f = SD.open(TEST_JOURNAL_PATH, FILE_READ);
+    if (!f) return TEST_JOURNAL_EXPECTED_EMPTY;
+    uint32_t sz = f.size();
+    f.close();
+    return sz;
+}
+
+// Edge case: 64-bit lostAtRisk field (bits 32-47) including max uint16_t boundary must persist
+// identically through appendTurnRecord() and finalizeGame(), while reserved bits 28-31 and 48-63
+// remain strictly zero and each record occupies exactly TURN_RECORD_SIZE (8) bytes.
+void test_MemoryCard_LostAtRisk_FinalizeRoundTrip() {
+    setupActiveTestGame();
+
+    GameState state;
+    state.targetScore = TEST_JOURNAL_TARGET_SCORE;
+    state.players.push_back(Player("Alice", TEST_JOURNAL_PLAYER_HUE_DEFAULT));
+    state.players.push_back(Player("Bob", TEST_JOURNAL_PLAYER_HUE_DEFAULT));
+    card.writeGameMetadata(TEST_JOURNAL_GAME_ID_NUM, state);
+
+    uint64_t bankedRec = TurnRecord::pack(
+        TEST_JOURNAL_SCORE_ALICE_T1, TEST_JOURNAL_PLAYER_ALICE,
+        TEST_JOURNAL_FARKLES_NONE, false, false, TEST_JOURNAL_LOST_RISK_ZERO);
+    uint64_t farkleRec = TurnRecord::pack(
+        TEST_JOURNAL_SCORE_BOB_T1, TEST_JOURNAL_PLAYER_BOB,
+        TEST_JOURNAL_FARKLES_ONE, false, false, TEST_JOURNAL_LOST_RISK_FARKLE);
+    uint64_t maxRiskRec = TurnRecord::pack(
+        TEST_JOURNAL_SCORE_ALICE_T2, TEST_JOURNAL_PLAYER_ALICE,
+        TEST_JOURNAL_FARKLES_NONE, true, true, TURN_RECORD_LOST_RISK_MAX);
+
+    card.appendTurnRecord(bankedRec);
+    card.appendTurnRecord(farkleRec);
+    card.appendTurnRecord(maxRiskRec);
+
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(TEST_JOURNAL_RECORD_COUNT_THREE * TURN_RECORD_SIZE),
+        static_cast<int>(getPartialJournalSize()));
+
+    card.finalizeGame(state);
+
+    File arch = SD.open(TEST_JOURNAL_ARCHIVE_PATH, FILE_READ);
+    TEST_ASSERT_TRUE(arch);
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(TEST_JOURNAL_RECORD_COUNT_THREE * TURN_RECORD_SIZE),
+        static_cast<int>(arch.size()));
+
+    uint64_t readRecs[TEST_JOURNAL_RECORD_COUNT_THREE] = {0ULL, 0ULL, 0ULL};
+    for (int i = 0; i < TEST_JOURNAL_RECORD_COUNT_THREE; i++) {
+        size_t n = arch.read((uint8_t*)&readRecs[i], TURN_RECORD_SIZE);
+        TEST_ASSERT_EQUAL_INT(static_cast<int>(TURN_RECORD_SIZE), static_cast<int>(n));
+        TEST_ASSERT_TRUE((readRecs[i] & TEST_JOURNAL_RESERVED_FLAGS_MASK) == TEST_JOURNAL_EXPECTED_ZERO);
+        TEST_ASSERT_TRUE((readRecs[i] & TEST_JOURNAL_RESERVED_UPPER_MASK) == TEST_JOURNAL_EXPECTED_ZERO);
+    }
+    arch.close();
+
+    TEST_ASSERT_TRUE(readRecs[0] == bankedRec);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_LOST_RISK_ZERO, TurnRecord::unpackLostAtRisk(readRecs[0]));
+
+    TEST_ASSERT_TRUE(readRecs[1] == farkleRec);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_LOST_RISK_FARKLE, TurnRecord::unpackLostAtRisk(readRecs[1]));
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_PLAYER_BOB, TurnRecord::unpackPlayerIndex(readRecs[1]));
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_FARKLES_ONE, TurnRecord::unpackFarkleCount(readRecs[1]));
+
+    TEST_ASSERT_TRUE(readRecs[2] == maxRiskRec);
+    TEST_ASSERT_EQUAL_INT(TURN_RECORD_LOST_RISK_MAX, TurnRecord::unpackLostAtRisk(readRecs[2]));
+    TEST_ASSERT_TRUE(TurnRecord::unpackFinalRound(readRecs[2]));
+    TEST_ASSERT_TRUE(TurnRecord::unpackPenalty(readRecs[2]));
+}
+
+// Edge case: 8-byte undoLastTurn() across single-turn and multi-turn multi-player histories must
+// shrink journal.bin by exactly 8 bytes per undo, restore the target player's prior score and
+// farkle count (or 0 when undoing their first turn), and fail gracefully on an empty journal.
+void test_MemoryCard_UndoLastTurn_SingleAndMultiPlayer() {
+    setupActiveTestGame();
+
+    // Empty journal undo must fail cleanly without underflow.
+    MemoryCard::UndoResult emptyRes = card.undoLastTurn();
+    TEST_ASSERT_FALSE(emptyRes.success);
+
+    // Single-turn undo restores 0 score and 0 farkles and leaves a 0-byte journal.
+    card.appendTurnRecord(TurnRecord::pack(
+        TEST_JOURNAL_SCORE_ALICE_T1, TEST_JOURNAL_PLAYER_ALICE,
+        TEST_JOURNAL_FARKLES_ONE, false, false, TEST_JOURNAL_LOST_RISK_FARKLE));
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(TEST_JOURNAL_RECORD_COUNT_ONE * TURN_RECORD_SIZE),
+        static_cast<int>(getPartialJournalSize()));
+
+    MemoryCard::UndoResult singleRes = card.undoLastTurn();
+    TEST_ASSERT_TRUE(singleRes.success);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_PLAYER_ALICE, singleRes.playerIndex);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_EXPECTED_EMPTY, singleRes.previousScore);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_FARKLES_NONE, singleRes.previousFarkleCount);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_EXPECTED_EMPTY, static_cast<int>(getPartialJournalSize()));
+
+    // Multi-turn multi-player undo: Alice(T1), Bob(T1), Alice(T2).
+    card.appendTurnRecord(TurnRecord::pack(
+        TEST_JOURNAL_SCORE_ALICE_T1, TEST_JOURNAL_PLAYER_ALICE,
+        TEST_JOURNAL_FARKLES_TWO, false, false, TEST_JOURNAL_LOST_RISK_FARKLE));
+    card.appendTurnRecord(TurnRecord::pack(
+        TEST_JOURNAL_SCORE_BOB_T1, TEST_JOURNAL_PLAYER_BOB,
+        TEST_JOURNAL_FARKLES_ONE, false, false, TEST_JOURNAL_LOST_RISK_ZERO));
+    card.appendTurnRecord(TurnRecord::pack(
+        TEST_JOURNAL_SCORE_ALICE_T2, TEST_JOURNAL_PLAYER_ALICE,
+        TEST_JOURNAL_FARKLES_NONE, false, false, TEST_JOURNAL_LOST_RISK_ZERO));
+
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(TEST_JOURNAL_RECORD_COUNT_THREE * TURN_RECORD_SIZE),
+        static_cast<int>(getPartialJournalSize()));
+
+    MemoryCard::UndoResult undoAliceT2 = card.undoLastTurn();
+    TEST_ASSERT_TRUE(undoAliceT2.success);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_PLAYER_ALICE, undoAliceT2.playerIndex);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_SCORE_ALICE_T1, undoAliceT2.previousScore);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_FARKLES_TWO, undoAliceT2.previousFarkleCount);
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(TEST_JOURNAL_RECORD_COUNT_TWO * TURN_RECORD_SIZE),
+        static_cast<int>(getPartialJournalSize()));
+
+    MemoryCard::UndoResult undoBobT1 = card.undoLastTurn();
+    TEST_ASSERT_TRUE(undoBobT1.success);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_PLAYER_BOB, undoBobT1.playerIndex);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_EXPECTED_EMPTY, undoBobT1.previousScore);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_FARKLES_NONE, undoBobT1.previousFarkleCount);
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(TEST_JOURNAL_RECORD_COUNT_ONE * TURN_RECORD_SIZE),
+        static_cast<int>(getPartialJournalSize()));
+}
+
+// Edge case: power loss mid-write leaves trailing partial bytes (2 * 8 + 5 = 21 bytes).
+// Boot recovery, replayGameJournal(), and undoLastTurn() must truncate to the 2 complete
+// 8-byte records (16 bytes), leave no temp file, and cleanly replay and undo the intact history.
+void test_MemoryCard_SanitizeTornWrite_TruncatesToCompleteRecords() {
+    setupActiveTestGame();
+
+    File fjnl = SD.open(TEST_JOURNAL_PATH, FILE_WRITE);
+    uint64_t rec1 = TurnRecord::pack(
+        TEST_JOURNAL_SCORE_ALICE_T1, TEST_JOURNAL_PLAYER_ALICE,
+        TEST_JOURNAL_FARKLES_NONE, false, false, TEST_JOURNAL_LOST_RISK_ZERO);
+    uint64_t rec2 = TurnRecord::pack(
+        TEST_JOURNAL_SCORE_BOB_T1, TEST_JOURNAL_PLAYER_BOB,
+        TEST_JOURNAL_FARKLES_ONE, false, false, TEST_JOURNAL_LOST_RISK_FARKLE);
+    fjnl.write((const uint8_t*)&rec1, TURN_RECORD_SIZE);
+    fjnl.write((const uint8_t*)&rec2, TURN_RECORD_SIZE);
+    uint8_t tornTail[TEST_JOURNAL_TORN_TAIL_BYTES];
+    for (int i = 0; i < TEST_JOURNAL_TORN_TAIL_BYTES; i++) {
+        tornTail[i] = TEST_JOURNAL_TORN_BYTE_FILL;
+    }
+    fjnl.write(tornTail, TEST_JOURNAL_TORN_TAIL_BYTES);
+    fjnl.close();
+
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(TEST_JOURNAL_RECORD_COUNT_TWO * TURN_RECORD_SIZE + TEST_JOURNAL_TORN_TAIL_BYTES),
+        static_cast<int>(getPartialJournalSize()));
+
+    // Boot recovery via hasActiveGame() sanitizes the torn tail down to 16 complete bytes.
+    TEST_ASSERT_TRUE(card.hasActiveGame());
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(TEST_JOURNAL_RECORD_COUNT_TWO * TURN_RECORD_SIZE),
+        static_cast<int>(getPartialJournalSize()));
+    TEST_ASSERT_FALSE(SD.exists(TEST_JOURNAL_TMP_PATH));
+
+    // Replay yields both intact records.
+    GameState state;
+    state.players.push_back(Player("Alice", TEST_JOURNAL_PLAYER_HUE_DEFAULT));
+    state.players.push_back(Player("Bob", TEST_JOURNAL_PLAYER_HUE_DEFAULT));
+    TEST_ASSERT_TRUE(card.replayGameJournal(state));
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_SCORE_ALICE_T1, state.players[TEST_JOURNAL_PLAYER_ALICE].score);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_SCORE_BOB_T1, state.players[TEST_JOURNAL_PLAYER_BOB].score);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_FARKLES_ONE, state.players[TEST_JOURNAL_PLAYER_BOB].farkle_count);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_PLAYER_ALICE, state.currentPlayerIndex);
+
+    // Append another torn tail and verify undoLastTurn() sanitizes then removes Bob's record (16 -> 8).
+    File fjnlTorn = SD.open(TEST_JOURNAL_PATH, FILE_WRITE);
+    fjnlTorn.write(tornTail, TEST_JOURNAL_TORN_TAIL_BYTES);
+    fjnlTorn.close();
+
+    MemoryCard::UndoResult undoRes = card.undoLastTurn();
+    TEST_ASSERT_TRUE(undoRes.success);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_PLAYER_BOB, undoRes.playerIndex);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_EXPECTED_EMPTY, undoRes.previousScore);
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(TEST_JOURNAL_RECORD_COUNT_ONE * TURN_RECORD_SIZE),
+        static_cast<int>(getPartialJournalSize()));
+    TEST_ASSERT_FALSE(SD.exists(TEST_JOURNAL_TMP_PATH));
+}
+
+// Edge case: a journal shorter than one 8-byte record (5 torn bytes) must truncate cleanly
+// to 0 bytes with no temp file leftover, replay as a fresh game, and return false from undoLastTurn().
+void test_MemoryCard_SanitizeTornWrite_ShorterThanOneRecord() {
+    setupActiveTestGame();
+
+    File fjnl = SD.open(TEST_JOURNAL_PATH, FILE_WRITE);
+    uint8_t tornTail[TEST_JOURNAL_TORN_TAIL_BYTES];
+    for (int i = 0; i < TEST_JOURNAL_TORN_TAIL_BYTES; i++) {
+        tornTail[i] = TEST_JOURNAL_TORN_BYTE_FILL;
+    }
+    fjnl.write(tornTail, TEST_JOURNAL_TORN_TAIL_BYTES);
+    fjnl.close();
+
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_TORN_TAIL_BYTES, static_cast<int>(getPartialJournalSize()));
+
+    GameState state;
+    state.players.push_back(Player("Alice", TEST_JOURNAL_PLAYER_HUE_DEFAULT));
+    state.players.push_back(Player("Bob", TEST_JOURNAL_PLAYER_HUE_DEFAULT));
+    TEST_ASSERT_TRUE(card.replayGameJournal(state));
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_EXPECTED_EMPTY, static_cast<int>(getPartialJournalSize()));
+    TEST_ASSERT_FALSE(SD.exists(TEST_JOURNAL_TMP_PATH));
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_EXPECTED_EMPTY, state.players[TEST_JOURNAL_PLAYER_ALICE].score);
+    TEST_ASSERT_EQUAL_INT(TEST_JOURNAL_PLAYER_ALICE, state.currentPlayerIndex);
+
+    MemoryCard::UndoResult undoRes = card.undoLastTurn();
+    TEST_ASSERT_FALSE(undoRes.success);
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_MemoryCard_AutoPopulatesMissingFile);
@@ -495,5 +751,9 @@ int main(int argc, char **argv) {
     RUN_TEST(test_MemoryCard_SaveAndLoadSettings_RoundTrip);
     RUN_TEST(test_MemoryCard_LoadSettings_CorruptOrOutOfRange);
     RUN_TEST(test_MemoryCard_UnreservePlayer);
+    RUN_TEST(test_MemoryCard_LostAtRisk_FinalizeRoundTrip);
+    RUN_TEST(test_MemoryCard_UndoLastTurn_SingleAndMultiPlayer);
+    RUN_TEST(test_MemoryCard_SanitizeTornWrite_TruncatesToCompleteRecords);
+    RUN_TEST(test_MemoryCard_SanitizeTornWrite_ShorterThanOneRecord);
     return UNITY_END();
 }

@@ -181,9 +181,12 @@ We will structure our tests into three tiers based on scope and complexity. This
 *   **`test_multi_press.cpp`** (Test Utilities Verification)
     *   **`test_simulate_button_press_count`**: Verifies that `simulateButtonPress` correctly interprets the optional `count` parameter to trigger multiple button presses in sequence, ensuring the test utility functions as intended.
 
-*   **`test_TurnRecord.cpp`** (Bit-Packing)
-    *   **`test_TurnRecord_pack_basic`**: Verifies that a standard turn record (non-zero score, non-leader player, 1 farkle) is correctly packed into the 32-bit integer format with each field in its correct bit position.
-    *   **`test_TurnRecord_pack_penalty`**: Verifies the extreme case where all fields are at their maximum values (score=0xFFFFF, player=15, farkles=2, finalRound=1, penalty=1) and all bits pack correctly without cross-contamination.
+*   **`test_TurnRecord.cpp`** (64-Bit Packing & Unpacking)
+    *   **`test_TurnRecord_pack_basic`**: Verifies the 64-bit layout (`TURN_RECORD_SIZE == 8`), exact bit positions, non-zero `lostAtRisk`, zeroed reserved bits (`28–31`, `48–63`), and unpack round-trip.
+    *   **`test_TurnRecord_pack_penalty`**: Verifies a penalty turn with max 20-bit score (`0xFFFFF`), max 4-bit player index (`15`), max farkle count (`2`), `finalRound`/`penalty` flags, and max 16-bit `lostAtRisk` (`0xFFFF`) without cross-contamination.
+    *   **`test_TurnRecord_pack_reserved_bits_zero`**: Verifies reserved flag bits `28–31` and upper reserved bits `48–63` stay strictly `0` under overflowed field inputs.
+    *   **`test_TurnRecord_pack_negative_score_clamped`**: Verifies negative score input clamps to `0` without corrupting adjacent fields or reserved bits.
+    *   **`test_TurnRecord_pack_default_lost_at_risk`**: Verifies 5-argument `TurnRecord::pack(...)` defaults `lostAtRisk` to `0`.
 
 ### 4.2 MEDIUM Tests (Integration Tests)
 **Focus:** Handoffs. Verification of state persistence across phase transitions.
@@ -191,7 +194,11 @@ We will structure our tests into three tiers based on scope and complexity. This
 
 *   **`test_turn_lifecycle.cpp`**
     *   **`test_TurnLifecycle_FullSetupAndTurn`**: Enhanced to start in `TargetScoreSelectionPhase`, transition through `ColorSelectionPhase` (verifying Player 1 receives the selected hue and subsequent players derive via the Golden Ratio jump) and `PlayerSelectionPhase`, add specific players, and verify that those specific players are the ones active during the `WaitingPhase`.
-    *   **`test_TurnLifecycle_StandardTurn`**: Verifies that a standard turn correctly banks the score and advances to the next player. Also asserts that `MemoryCard::appendTurnRecord()` is called with the correctly packed 32-bit record.
+    *   **`test_TurnLifecycle_StandardTurn`**: Verifies that a standard turn correctly banks the score and advances to the next player, asserting that `MemoryCard::appendTurnRecord()` receives the packed 64-bit record (`score == 1500`, `playerIndex == 0`, `farkleCount == 0`, `finalRound == false`, `penalty == false`, `lostAtRisk == 0`) and resets `lostAtRiskThisTurn` to `0`.
+    *   **`test_TurnLifecycle_StandardFarkle_CapturesLostAtRisk`**: Verifies that a standard Farkle with unbanked points (`750`) captures `lostAtRisk` before the drain animation, logs `lostAtRisk == 750`, and resets `lostAtRiskThisTurn` to `0`.
+    *   **`test_TurnLifecycle_StandardFarkle_ZeroAtRisk`**: Verifies that a standard Farkle with `0` unbanked points logs `lostAtRisk == 0`.
+    *   **`test_TurnLifecycle_PenaltyFarkle_CapturesLostAtRiskBeforeOverwrite`**: Verifies that a 3rd consecutive penalty Farkle captures `lostAtRisk` (`650`) strictly before the `-1,000` `atRiskScore` overwrite, logs `penalty == true`, the reduced score, and `lostAtRisk == 650`, and clears transient flags.
+    *   **`test_TurnLifecycle_BankAfterFarkle_LogsZeroLostAtRisk`**: Verifies that a banked turn following a Farkle logs `lostAtRisk == 0` with no bleed-over from the prior turn.
     *   **`test_TurnLifecycle_RoundRobin`**: Verifies that the game correctly cycles through the dynamic list of players created during setup.
     *   **`test_TurnLifecycle_ClearButton`**: Verifies that the clear button resets the `atRiskScore` to 0.
 
@@ -348,7 +355,13 @@ pio test -e component_tests
 *   **`test_MemoryCard_LoadSettings_MissingCreatesDefaults`**: Verifies failed `SD.begin()` skips SD writes and returns defaults, while missing `/sys/settings.jsn` on an available SD falls back to defaults (`volume=7`, `brightness=11`, `animSpeed=NORMAL`) and auto-creates the file.
 *   **`test_MemoryCard_SaveAndLoadSettings_RoundTrip`**: Verifies saved settings persist cleanly via `/sys/settings.tmp` safe replace and reload accurately from `/sys/settings.jsn`.
 *   **`test_MemoryCard_LoadSettings_CorruptOrOutOfRange`**: Verifies malformed and non-object JSON fall back to and rewrite valid defaults on disk; partial, wrong-typed, and float keys retain defaults; and out-of-range integer fields clamp safely to `1–11` / `0–2`.
-*   **`test_MemoryCard_ReplayGameJournal_RestoresLastRound`**: Verifies that a game resumed after a power cut in the last round is still in the last round, so the first player to reach the target gets no extra turn (decision `be2851d53574`), and that an ordinary round is not resumed as the last one.
+*   **`test_MemoryCard_ReplayGameJournal`**: Verifies that 64-bit `TurnRecord::pack()` records are replayed accurately from 8-byte `journal.bin` entries.
+*   **`test_MemoryCard_ReplayGameJournal_RestoresLastRound`**: Verifies that a game resumed after a power cut in the last round is still in the last round (using 64-bit `TurnRecord::pack()` records), so the first player to reach the target gets no extra turn (decision `be2851d53574`), and that an ordinary round is not resumed as the last one.
+*   **`test_MemoryCard_FinalizeGame_UnifiedFormat`**: Verifies `finalizeGame()` copies an exact `TURN_RECORD_SIZE` (8-byte) `uint64_t` record into `/archive/00000042/journal.bin` identically.
+*   **`test_MemoryCard_LostAtRisk_FinalizeRoundTrip`**: Verifies `lostAtRisk` (bits `32–47`, including `0`, mid-value `1450`, and max `0xFFFF`) persists through `appendTurnRecord()` and `finalizeGame()`, exact 8-byte record sizing (`3 * 8 = 24` bytes), and reserved bits `28–31` and `48–63` strictly `0`.
+*   **`test_MemoryCard_UndoLastTurn_SingleAndMultiPlayer`**: Verifies 8-byte `undoLastTurn()` on an empty journal (fails safely), single-turn undo (`8 → 0` bytes, restores `0`), and multi-turn multi-player undo (`24 → 16 → 8` bytes, restores prior score and farkle count or `0` on the first turn).
+*   **`test_MemoryCard_SanitizeTornWrite_TruncatesToCompleteRecords`**: Verifies a `2 * 8 + 5 = 21`-byte journal truncates to `16` bytes on boot recovery (`hasActiveGame()`), leaves no `journal.tmp`, replays both intact records, and handles a subsequent torn tail inside `undoLastTurn()` (`21 → 8` bytes).
+*   **`test_MemoryCard_SanitizeTornWrite_ShorterThanOneRecord`**: Verifies `< 8` bytes (`5` torn bytes) truncates cleanly to `0` bytes with no `journal.tmp`, replays as a fresh game, and returns `success == false` from `undoLastTurn()`.
 *   **`test_MemoryCard_UnreservePlayer`**: Verifies `unreservePlayer(name)` restores a `SELECTED` player back to `AVAILABLE` so they reappear during navigation without incrementing their frequency on `finalizeSelection()`, and safely ignores unknown or non-selected names.
 
 

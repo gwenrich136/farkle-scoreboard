@@ -108,7 +108,7 @@ void MemoryCard::writeGameMetadata(uint32_t gameId, const GameState& state) {
     mock_writeGameMetadata_arg = gameId;
 }
 
-void MemoryCard::appendTurnRecord(uint32_t record) {
+void MemoryCard::appendTurnRecord(uint64_t record) {
     mock_appendTurnRecord_called = true;
     mock_appendTurnRecord_args.push_back(record);
 }

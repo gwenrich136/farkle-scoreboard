@@ -6,6 +6,8 @@ const float SCORE_ANIMATION_SPEED = 0.5f; // points per millisecond (approx 500 
 
 void BankingPhase::onEnter(Game& game, GameState& state) {
     scoreMoveAccumulator = 0.0f;
+    // Defensive reset: banked turns never record lostAtRisk points.
+    state.lostAtRiskThisTurn = 0;
     state.players[state.currentPlayerIndex].farkle_count = 0;
     game.getSoundPlayer().play(SoundEffect::SFX_BANKING);
 }

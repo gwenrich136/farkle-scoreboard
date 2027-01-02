@@ -23,18 +23,28 @@ GamePhase* EndOfTurnPhase::onUpdate(Game& game, GameState& state, GameInput inpu
             game.getSoundPlayer().play(SFX_FINAL_ROUND_BELL);
         }
 
+        // Clamp lostAtRisk to the 16-bit TurnRecord field bounds.
+        int clampedLostAtRisk = state.lostAtRiskThisTurn;
+        if (clampedLostAtRisk < 0) {
+            clampedLostAtRisk = 0;
+        } else if (clampedLostAtRisk > TURN_RECORD_LOST_RISK_MAX) {
+            clampedLostAtRisk = TURN_RECORD_LOST_RISK_MAX;
+        }
+
         // Advance turn and transition
-        uint32_t record = TurnRecord::pack(
+        uint64_t record = TurnRecord::pack(
             state.players[state.currentPlayerIndex].score,
             state.currentPlayerIndex,
             state.players[state.currentPlayerIndex].farkle_count,
             state.finalRoundTriggered,
-            state.penaltyAppliedThisTurn
+            state.penaltyAppliedThisTurn,
+            static_cast<uint16_t>(clampedLostAtRisk)
         );
         game.getMemoryCard().appendTurnRecord(record);
         
-        // Clear flag for the next turn
+        // Clear transient flags for the next turn
         state.penaltyAppliedThisTurn = false;
+        state.lostAtRiskThisTurn = 0;
 
         this->endTurn(state);
         return game.getPhase<WaitingPhase>();

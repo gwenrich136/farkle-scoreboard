@@ -12,6 +12,8 @@
 #define SETTINGS_KEY_VOLUME "volume"
 #define SETTINGS_KEY_BRIGHTNESS "brightness"
 #define SETTINGS_KEY_ANIM_SPEED "animSpeed"
+#define JOURNAL_PATH_FMT "/partial/%08lu/journal.bin"
+#define JOURNAL_TEMP_PATH_FMT "/partial/%08lu/journal.tmp"
 
 MemoryCard::MemoryCard(int csPin) : _csPin(csPin), _sdAvailable(false), _activeGameId(0), _currentIndex(-1) {
     for (int i = 0; i < MAX_POOL_PLAYERS; i++) {
@@ -250,7 +252,11 @@ bool MemoryCard::hasActiveGame() {
             String idStr = f.readStringUntil('\n');
             _activeGameId = idStr.toInt();
             f.close();
-            return _activeGameId > 0;
+            if (_activeGameId > 0) {
+                _sanitizeJournalTornWrite();
+                return true;
+            }
+            return false;
         }
     }
     return false;
@@ -312,6 +318,8 @@ bool MemoryCard::loadGameMetadata(GameState& state) {
 bool MemoryCard::replayGameJournal(GameState& state) {
     if (_activeGameId == 0 || state.players.empty()) return false;
 
+    _sanitizeJournalTornWrite();
+
     char filePath[64];
     _getJournalPath(filePath, sizeof(filePath));
 
@@ -323,16 +331,16 @@ bool MemoryCard::replayGameJournal(GameState& state) {
         return true;
     }
 
-    uint32_t record;
+    uint64_t record;
     int lastPlayerIndex = -1;
 
-
-    while (f.read((uint8_t*)&record, sizeof(record)) == sizeof(record)) {
-        int      score       = record & 0xFFFFF;
-        uint8_t  playerIdx   = (record >> 20) & 0xF;
-        uint8_t  farkleCount = (record >> 24) & 0x3;
-        bool     finalRound  = (record >> 26) & 0x1;
-        // bool     penalty     = (record >> 27) & 0x1;
+    while (f.read((uint8_t*)&record, TURN_RECORD_SIZE) == TURN_RECORD_SIZE) {
+        int      score       = TurnRecord::unpackScore(record);
+        uint8_t  playerIdx   = TurnRecord::unpackPlayerIndex(record);
+        uint8_t  farkleCount = TurnRecord::unpackFarkleCount(record);
+        bool     finalRound  = TurnRecord::unpackFinalRound(record);
+        // bool     penalty     = TurnRecord::unpackPenalty(record);
+        // uint16_t lostAtRisk  = TurnRecord::unpackLostAtRisk(record);
 
         if (playerIdx < state.players.size()) {
             state.updatePlayerScore(playerIdx, score);
@@ -408,55 +416,65 @@ void MemoryCard::writeGameMetadata(uint32_t gameId, const GameState& state) {
 // --- Journal Helpers ---
 
 void MemoryCard::_getJournalPath(char* buf, size_t size) const {
-    snprintf(buf, size, "/partial/%08lu/journal.bin", (unsigned long)_activeGameId);
+    snprintf(buf, size, JOURNAL_PATH_FMT, (unsigned long)_activeGameId);
 }
 
-// Reads the last 4-byte record from journal.bin into outRecord.
-// Returns false if the file doesn't exist, is empty, or a read error occurs.
-bool MemoryCard::_readLastRecord(uint32_t& outRecord) const {
+// Removes trailing incomplete bytes (< TURN_RECORD_SIZE) left by a torn write / power loss.
+// Fast-path no-op when no active game is set, journal is missing, or size is already 8-byte aligned.
+void MemoryCard::_sanitizeJournalTornWrite() {
+    if (_activeGameId == 0) return;
+
     char filePath[64];
     _getJournalPath(filePath, sizeof(filePath));
 
-    File f = SD.open(filePath, FILE_READ);
-    if (!f) return false;
+    File src = SD.open(filePath, FILE_READ);
+    if (!src) return;
+    uint32_t fileSize = src.size();
+    src.close();
 
-    uint32_t fileSize = f.size();
-    if (fileSize < sizeof(uint32_t)) { f.close(); return false; }
+    uint32_t recSize = static_cast<uint32_t>(TURN_RECORD_SIZE);
+    uint32_t remainder = fileSize % recSize;
+    if (remainder == 0) return;
 
-    f.seek(fileSize - sizeof(uint32_t));
-    bool ok = (f.read((uint8_t*)&outRecord, sizeof(outRecord)) == sizeof(outRecord));
-    f.close();
-    return ok;
+    _rewriteJournalToByteCount(filePath, fileSize - remainder);
 }
 
-// Removes the last 4 bytes from journal.bin by rewriting via a temp file.
-// SD libraries don't support in-place truncation, so we use a copy-rename idiom.
-void MemoryCard::_truncateLastJournalRecord() {
-    char filePath[64];
-    _getJournalPath(filePath, sizeof(filePath));
-
+// Rewrites journal.bin via /partial/<id>/journal.tmp keeping only bytesToKeep complete 8-byte records.
+// Removes any stale temp file first (SD FILE_WRITE appends) and aborts without deleting the original
+// if Pass 1 fails to write the expected byte count.
+void MemoryCard::_rewriteJournalToByteCount(const char* filePath, uint32_t bytesToKeep) {
     char tempPath[64];
-    snprintf(tempPath, sizeof(tempPath), "/partial/%08lu/journal.tmp", (unsigned long)_activeGameId);
+    snprintf(tempPath, sizeof(tempPath), JOURNAL_TEMP_PATH_FMT, (unsigned long)_activeGameId);
 
-    // Pass 1: copy all records except the last into a temp file
+    uint32_t recSize = static_cast<uint32_t>(TURN_RECORD_SIZE);
+    uint32_t alignedBytes = (bytesToKeep / recSize) * recSize;
+
+    // Pass 1: copy alignedBytes complete records into temp file
+    bool pass1Ok = false;
+    SD.remove(tempPath);
     {
         File src = SD.open(filePath, FILE_READ);
         File dst = SD.open(tempPath, FILE_WRITE);
         if (src && dst) {
-            uint32_t bytesToCopy = src.size();
-            if (bytesToCopy >= sizeof(uint32_t)) {
-                bytesToCopy -= sizeof(uint32_t);
-            }
             uint32_t bytesWritten = 0;
-            uint32_t rec;
-            while (bytesWritten + sizeof(uint32_t) <= bytesToCopy &&
-                   src.read((uint8_t*)&rec, sizeof(rec)) == sizeof(rec)) {
-                dst.write((const uint8_t*)&rec, sizeof(rec));
-                bytesWritten += sizeof(uint32_t);
+            uint64_t rec;
+            while (bytesWritten + recSize <= alignedBytes &&
+                   src.read((uint8_t*)&rec, TURN_RECORD_SIZE) == TURN_RECORD_SIZE) {
+                if (dst.write((const uint8_t*)&rec, TURN_RECORD_SIZE) != TURN_RECORD_SIZE) {
+                    break;
+                }
+                bytesWritten += recSize;
             }
+            dst.flush();
+            pass1Ok = (bytesWritten == alignedBytes);
         }
         if (src) src.close();
         if (dst) dst.close();
+    }
+
+    if (!pass1Ok) {
+        SD.remove(tempPath);
+        return;
     }
 
     // Pass 2: replace original with temp
@@ -465,10 +483,11 @@ void MemoryCard::_truncateLastJournalRecord() {
         File tmpRead  = SD.open(tempPath, FILE_READ);
         File jnlWrite = SD.open(filePath, FILE_WRITE);
         if (tmpRead && jnlWrite) {
-            uint32_t rec;
-            while (tmpRead.read((uint8_t*)&rec, sizeof(rec)) == sizeof(rec)) {
-                jnlWrite.write((const uint8_t*)&rec, sizeof(rec));
+            uint64_t rec;
+            while (tmpRead.read((uint8_t*)&rec, TURN_RECORD_SIZE) == TURN_RECORD_SIZE) {
+                jnlWrite.write((const uint8_t*)&rec, TURN_RECORD_SIZE);
             }
+            jnlWrite.flush();
         }
         if (tmpRead)  tmpRead.close();
         if (jnlWrite) jnlWrite.close();
@@ -476,9 +495,49 @@ void MemoryCard::_truncateLastJournalRecord() {
     SD.remove(tempPath);
 }
 
+// Reads the last complete 8-byte record from journal.bin into outRecord.
+// Returns false if the file doesn't exist, has fewer than TURN_RECORD_SIZE bytes, or a read error occurs.
+bool MemoryCard::_readLastRecord(uint64_t& outRecord) const {
+    char filePath[64];
+    _getJournalPath(filePath, sizeof(filePath));
+
+    File f = SD.open(filePath, FILE_READ);
+    if (!f) return false;
+
+    uint32_t recSize = static_cast<uint32_t>(TURN_RECORD_SIZE);
+    uint32_t fileSize = f.size();
+    uint32_t completeBytes = (fileSize / recSize) * recSize;
+    if (completeBytes < recSize) {
+        f.close();
+        return false;
+    }
+
+    f.seek(completeBytes - recSize);
+    bool ok = (f.read((uint8_t*)&outRecord, TURN_RECORD_SIZE) == TURN_RECORD_SIZE);
+    f.close();
+    return ok;
+}
+
+// Removes any trailing torn bytes plus the last complete 8-byte record from journal.bin.
+// SD libraries don't support in-place truncation, so we rewrite via a temp file.
+void MemoryCard::_truncateLastJournalRecord() {
+    char filePath[64];
+    _getJournalPath(filePath, sizeof(filePath));
+
+    File src = SD.open(filePath, FILE_READ);
+    if (!src) return;
+    uint32_t fileSize = src.size();
+    src.close();
+
+    uint32_t recSize = static_cast<uint32_t>(TURN_RECORD_SIZE);
+    uint32_t completeBytes = (fileSize / recSize) * recSize;
+    uint32_t bytesToKeep = (completeBytes >= recSize) ? (completeBytes - recSize) : 0;
+    _rewriteJournalToByteCount(filePath, bytesToKeep);
+}
+
 // --- Public Lifecycle API ---
 
-void MemoryCard::appendTurnRecord(uint32_t record) {
+void MemoryCard::appendTurnRecord(uint64_t record) {
     if (_activeGameId == 0) return;
 
     char filePath[64];
@@ -487,8 +546,8 @@ void MemoryCard::appendTurnRecord(uint32_t record) {
     File f = SD.open(filePath, FILE_WRITE);
     if (!f) return;
 
-    // Write the 32-bit integer in little-endian format
-    f.write((const uint8_t*)&record, sizeof(record));
+    // Write the 64-bit integer in little-endian format
+    f.write((const uint8_t*)&record, TURN_RECORD_SIZE);
     f.flush();
     f.close();
 }
@@ -511,14 +570,14 @@ void MemoryCard::finalizeGame(const GameState& state) {
     char archiveJournalPath[64];
     snprintf(archiveJournalPath, sizeof(archiveJournalPath), "/archive/%08lu/journal.bin", (unsigned long)_activeGameId);
 
-    // Copy journal.bin from partial to archive directory
+    // Copy complete 8-byte journal.bin records from partial to archive directory
     SD.remove(archiveJournalPath);
     File src = SD.open(partialJournalPath, FILE_READ);
     File dst = SD.open(archiveJournalPath, FILE_WRITE);
     if (src && dst) {
-        uint32_t rec;
-        while (src.read((uint8_t*)&rec, sizeof(rec)) == sizeof(rec)) {
-            dst.write((const uint8_t*)&rec, sizeof(rec));
+        uint64_t rec;
+        while (src.read((uint8_t*)&rec, TURN_RECORD_SIZE) == TURN_RECORD_SIZE) {
+            dst.write((const uint8_t*)&rec, TURN_RECORD_SIZE);
         }
     }
     if (src) src.close();
@@ -568,32 +627,37 @@ MemoryCard::UndoResult MemoryCard::undoLastTurn() {
     UndoResult result = {false, 0, 0, 0};
     if (_activeGameId == 0) return result;
 
-    // Step 1: Read the last record to identify which player's turn to remove
-    uint32_t lastRecord;
+    _sanitizeJournalTornWrite();
+
+    // Step 1: Read the last 8-byte record to identify which player's turn to remove
+    uint64_t lastRecord;
     if (!_readLastRecord(lastRecord)) return result; // Empty or missing journal
 
-    uint8_t targetPlayer = (lastRecord >> 20) & 0xF;
+    uint8_t targetPlayer = TurnRecord::unpackPlayerIndex(lastRecord);
 
-    // Step 2: Remove the last record from the journal
+    // Step 2: Remove the last complete 8-byte record from the journal
     _truncateLastJournalRecord();
 
-    // Step 3: Scan backwards for the most recent prior record for targetPlayer
+    // Step 3: Scan backwards in 8-byte steps for the most recent prior record for targetPlayer
     char filePath[64];
     _getJournalPath(filePath, sizeof(filePath));
 
     File scan = SD.open(filePath, FILE_READ);
     if (scan) {
-        int32_t pos = (int32_t)scan.size() - sizeof(uint32_t);
-        while (pos >= 0) {
-            scan.seek((uint32_t)pos);
-            uint32_t rec;
-            scan.read((uint8_t*)&rec, sizeof(rec));
-            if (((rec >> 20) & 0xF) == targetPlayer) {
-                result.previousScore      = rec & 0xFFFFF;
-                result.previousFarkleCount = (rec >> 24) & 0x3;
+        uint32_t recSize = static_cast<uint32_t>(TURN_RECORD_SIZE);
+        uint32_t pos = (scan.size() / recSize) * recSize;
+        while (pos >= recSize) {
+            pos -= recSize;
+            scan.seek(pos);
+            uint64_t rec;
+            if (scan.read((uint8_t*)&rec, TURN_RECORD_SIZE) != TURN_RECORD_SIZE) {
                 break;
             }
-            pos -= sizeof(uint32_t);
+            if (TurnRecord::unpackPlayerIndex(rec) == targetPlayer) {
+                result.previousScore       = TurnRecord::unpackScore(rec);
+                result.previousFarkleCount = TurnRecord::unpackFarkleCount(rec);
+                break;
+            }
         }
         scan.close();
     }
