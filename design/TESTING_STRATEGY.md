@@ -259,6 +259,9 @@ We will structure our tests into three tiers based on scope and complexity. This
     *   **`test_FullGame_ResumeActiveGame_GridInitialization`**: Verifies that resuming an active game correctly calls `resumeGameDisplays()` to initialize the hardware progress grid with restored players and target score.
     *   **`test_FullGame_AllGameSoundsTriggered`**: Simulates a full game flow and verifies that all game sounds (score clicks, banking, farkle, penalty farkle, final round bell, victory fanfare) play correctly at the appropriate moments.
     *   **`test_FullGame_SystemSoundsTriggered`**: Verifies that system sounds (startup chime, new game sound, resume game sound) are triggered correctly during initialization and game launch.
+    *   **`test_PostGame_EncodesAndDisplaysPage0QROnce`**: Verifies `PostGamePhase_V1` captures the pre-finalization game ID (`42`, not `0`), invokes `encodeArchivedGame(42)` and `generateQRMatrix(0)` exactly once across multiple idle frames after `finalizeGame()` clears `mock_activeGameId`, and calls `drawQRCode` with Page `0` and the encoder's `modules` (`57`), `pageCount` (`2`), and matrix pointer.
+    *   **`test_PostGame_QREncodeFailureFallsBackToWinnerText`**: Verifies that when `encodeArchivedGame` returns `false`, `generateQRMatrix` and `drawQRCode` are not called and `display()` gracefully prints `<Winner> WINS!`.
+    *   **`test_PostGame_QRStateAllowsMainMenuExitAfterFinalization`**: Verifies Hold-CLEAR 2s (`ButtonAction::MAIN_MENU`) still exits cleanly to `StartupPhase` once finalization and Page 0 QR generation complete (`canReturnToMainMenu() == true`).
 
 
 ## 5. Implementation Steps
@@ -313,6 +316,12 @@ pio test -e component_tests
 *   **`test_printColorSelectionScreen`**: Verifies that `printColorSelectionScreen()` renders the title (`"Starting Color"` / `"Fine Tune Color"`), Hue in degrees (`0`–`359`) with a drawn degree circle (`drawCircle`) positioned to the upper-right of the degree text, and standard `0–255` `#RRGGBB` hex string tinted in the selected RGB565 color (treating `0xFFFF` as a real hue rather than the white sentinel).
 *   **`test_colorHSVtoRGB888_AllSextants`**: Verifies `colorHSVtoRGB888()` and `printColorSelectionScreen()` across remaining HSV sextants and mixed hues (Orange `30°`, Yellow `60°`, Cyan `180°`, Blue `240°`, Magenta `300°`).
 *   **`test_printColorSelectionScreen_caching`**: Verifies repeated calls with identical `(title, hue)` skip redundant SPI redraws, changing `hue` alone refreshes only the dynamic readout region with exact `fillRect` erase bounds without a full-screen clear, changing `title` triggers a full redraw, and `SELECTION <-> COLOR_SELECTION` mode switches force full redraws (`fillScreen`).
+*   **`test_drawQRCode_SinglePageGeometry`**: Verifies pure white `fillScreen(ST77XX_WHITE)`, no footer text, and exact integer scaling, centering, and quiet-zone geometry for V6 (`41`), V10 (`57`), and V14 (`73`).
+*   **`test_drawQRCode_HorizontalRunMerging`**: Verifies consecutive dark modules per row merge into single `fillRect` calls while isolated modules remain 1-module wide, empty rows emit nothing, and rows never merge vertically.
+*   **`test_drawQRCode_CachingSkipsRedundantRedraw`**: Verifies identical bitmap contents and pagination metadata skip `fillScreen` and `fillRect` redraws via FNV-1a state caching.
+*   **`test_drawQRCode_CacheInvalidation`**: Verifies cache invalidates on in-place bitmap mutation (same pointer), `pageIndex` change, `pageCount` change, and `MESSAGE <-> QR_CODE` mode switches.
+*   **`test_drawQRCode_MultiPageFooterAndHeightAdjustment`**: Verifies `pageCount > 1` reserves `QR_PAGE_FOOTER_HEIGHT_PX` (dropping V10 from scale `4` to `3`) and renders centered `"1 / 2"` in `ST77XX_BLACK` with `&FreeSans9pt7b` at `LCD_HEIGHT - 4`.
+*   **`test_drawQRCode_InvalidInputsAreNoOps`**: Verifies `nullptr` bitmap, zero/negative `modules`, zero `pageCount`, and oversized unscalable `modules` (`230`) are safe no-ops that leave display output and existing cache untouched.
 
 ### 6.7 Example Test Cases: `ControlPad`
 *   **`test_bus_stability_check`**: Verifies that the 3-bit bus enforces a 50ms stability window before emitting a new action, preventing noisy transitions from causing false button presses.
@@ -363,6 +372,21 @@ pio test -e component_tests
 *   **`test_MemoryCard_SanitizeTornWrite_TruncatesToCompleteRecords`**: Verifies a `2 * 8 + 5 = 21`-byte journal truncates to `16` bytes on boot recovery (`hasActiveGame()`), leaves no `journal.tmp`, replays both intact records, and handles a subsequent torn tail inside `undoLastTurn()` (`21 → 8` bytes).
 *   **`test_MemoryCard_SanitizeTornWrite_ShorterThanOneRecord`**: Verifies `< 8` bytes (`5` torn bytes) truncates cleanly to `0` bytes with no `journal.tmp`, replays as a fresh game, and returns `success == false` from `undoLastTurn()`.
 *   **`test_MemoryCard_UnreservePlayer`**: Verifies `unreservePlayer(name)` restores a `SELECTED` player back to `AVAILABLE` so they reappear during navigation without incrementing their frequency on `finalizeSelection()`, and safely ignores unknown or non-selected names.
+
+### 6.12 Example Test Cases: `GameReportEncoder`
+Location: `src/farkle/test/test_component_game_report_encoder/test_game_report_encoder.cpp`
+*   **`test_GameReportEncoder_Crc8Smbus_StandardAndEmpty`**: Verifies CRC-8/SMBUS standard check vector (`"123456789" -> 0xF4`), empty, and null inputs.
+*   **`test_GameReportEncoder_Crc16Ccitt_StandardAndEmpty`**: Verifies CRC-16/CCITT-FALSE standard check vector (`"123456789" -> 0x29B1`), empty, and null inputs.
+*   **`test_GameReportEncoder_EncodeBase32_Rfc4648Vectors`**: Verifies unpadded RFC 4648 uppercase Base32 vectors (`""` through `"foobar"`) and undersized output buffer rejection.
+*   **`test_GameReportEncoder_HeaderLayout_BigEndianAndUtf8Names`**: Verifies byte-level `v1` header layout (version, flags, target clamping `[1, 255]`, big-endian `firstPlayerHue`, UTF-8 byte-length names, big-endian `turnCount`, and CRC-8 trailer).
+*   **`test_GameReportEncoder_AllSixPrefixClassesAndBoundaries`**: Verifies all 6 MSB-first prefix classes (`00`, `010`, `011`, `10`, `110`, `111`) at min/max unit boundaries (`u = 0, 1, 31, 32, 159, 160, 1055, 4255`) and final partial-byte zero padding (108 bits → 14 bytes, 4 trailing zero bits).
+*   **`test_GameReportEncoder_ByteAlignedTurnStream_NoExtraPaddingByte`**: Verifies 4 Instant Farkles (8 bits exact) emit 1 byte with no extra trailing `0x00`.
+*   **`test_GameReportEncoder_ExtremeLostAtRisk_ClampedSafely`**: Verifies `lostAtRisk = 65535` clamps cleanly to Mega Bust `u = 1055`.
+*   **`test_GameReportEncoder_RejectsInvalidInputs`**: Verifies invalid inputs are rejected (`playerCount` 0/9, empty name, out-of-range `playerIndex`, and sub-50 banked delta).
+*   **`test_GameReportEncoder_EndToEndWireVector_HexAndBase32`**: Verifies exact hex (`01010A02A41005416C69636503426F620006988D8030200070`), CRC-16 (`0xC794`), and suffix (`G1:AEAQUAVECACUC3DJMNSQGQTPMIAANGENQAYCAADQ`) for cross-language parity with `web/shared/`.
+*   **`test_GameReportEncoder_GenerateQRMatrix_SinglePageAndFinderPatterns`**: Verifies single-page mixed-mode ECC-L QR generation (`<= QR_MAX_VERSION`), invalid state before generation, and all three `7×7` finder patterns via the packed LSB-first bitmap contract.
+*   **`test_GameReportEncoder_MultiPagePagination_AndFormatSuffix`**: Verifies a large 8-player game splits into `>= 2` pages, generates valid page `0` and last-page matrices, clears the matrix on out-of-range page index, and formats `P1:<TAG4>-<PAGE>-<TOTAL>:<BASE32_CHUNK>`.
+*   **`test_GameReportEncoder_EncodeArchivedGame_MatchesBufferEncode`**: Verifies SD round-trip streaming `/archive/00000042/meta.jsn` + 8-byte `journal.bin` produces byte-identical payload, CRC-16, and `pageCount` to `encodeFromBuffers()`, and that missing archives fail cleanly.
 
 
 ## 7. 3-Bit Bus Input & Parallel Architecture (v2.1)

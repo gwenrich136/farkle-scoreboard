@@ -85,6 +85,7 @@ public:
     // Game Lifecycle Management
     uint32_t getOrGenerateNextGameId();
     void setActiveGameId(uint32_t id);
+    uint32_t getActiveGameId() const { return mock_activeGameId; }
     void initializeGameDirectory(uint32_t id);
     void writeGameMetadata(uint32_t gameId, const GameState& state);
     void appendTurnRecord(uint64_t record);
@@ -116,6 +117,7 @@ public:
     bool mock_getOrGenerateNextGameId_called = false;
     bool mock_setActiveGameId_called = false;
     uint32_t mock_setActiveGameId_arg = 0;
+    uint32_t mock_activeGameId = 0;
 
     // Mock Verification API (Recovery)
     bool mock_hasActiveGame_called = false;

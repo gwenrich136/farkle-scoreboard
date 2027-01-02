@@ -94,6 +94,7 @@ void MemoryCard::setActiveGameId(uint32_t id) {
     mock_call_order.push_back("setActiveGameId");
     mock_setActiveGameId_called = true;
     mock_setActiveGameId_arg = id;
+    mock_activeGameId = id;
 }
 
 void MemoryCard::initializeGameDirectory(uint32_t id) {
@@ -115,6 +116,7 @@ void MemoryCard::appendTurnRecord(uint64_t record) {
 
 void MemoryCard::finalizeGame(const GameState& state) {
     mock_finalizeGame_called = true;
+    mock_activeGameId = 0;
 }
 
 MemoryCard::UndoResult MemoryCard::undoLastTurn() {
@@ -140,6 +142,7 @@ bool MemoryCard::replayGameJournal(GameState& state) {
 
 void MemoryCard::clearActiveGame() {
     mock_clearActiveGame_called = true;
+    mock_activeGameId = 0;
 }
 
 bool MemoryCard::loadSettings(Settings& outSettings) {

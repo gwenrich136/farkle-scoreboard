@@ -1,4 +1,5 @@
 #include <unity.h>
+#include <cstring>
 #include "TextDisplayV2.h"
 #include "Adafruit_ST7789.h"
 #include "Adafruit_GFX.h"
@@ -274,6 +275,325 @@ void test_printColorSelectionScreen_caching(void) {
     TEST_ASSERT_EQUAL(COLOR_TEST_EXPECTED_FILLSCREEN_FOUR, mockAdafruitFillScreenCount);
 }
 
+#define QR_TEST_MIN_QUIET_PX 6
+#define QR_TEST_FOOTER_HEIGHT_PX 18
+#define QR_TEST_FOOTER_BASELINE_OFFSET_PX 4
+#define QR_TEST_FOOTER_BASELINE_Y (LCD_HEIGHT - QR_TEST_FOOTER_BASELINE_OFFSET_PX)
+#define QR_TEST_SINGLE_PAGE_INDEX 0u
+#define QR_TEST_SINGLE_PAGE_COUNT 1u
+#define QR_TEST_MULTI_PAGE_FIRST_INDEX 0u
+#define QR_TEST_MULTI_PAGE_SECOND_INDEX 1u
+#define QR_TEST_MULTI_PAGE_COUNT 2u
+#define QR_TEST_MULTI_PAGE_COUNT_THREE 3u
+#define QR_TEST_SINGLE_CANVAS_H LCD_HEIGHT
+#define QR_TEST_MULTI_CANVAS_H (LCD_HEIGHT - QR_TEST_FOOTER_HEIGHT_PX)
+#define QR_TEST_V6_MODULES 41
+#define QR_TEST_V6_SCALE 5
+#define QR_TEST_V6_PX (QR_TEST_V6_MODULES * QR_TEST_V6_SCALE)
+#define QR_TEST_V6_ORIGIN_SINGLE ((LCD_WIDTH - QR_TEST_V6_PX) / 2)
+#define QR_TEST_V6_ORIGIN_Y_MULTI ((QR_TEST_MULTI_CANVAS_H - QR_TEST_V6_PX) / 2)
+#define QR_TEST_V6_MIN_QUIET_SINGLE 17
+#define QR_TEST_V10_MODULES 57
+#define QR_TEST_V10_SCALE_SINGLE 4
+#define QR_TEST_V10_PX_SINGLE (QR_TEST_V10_MODULES * QR_TEST_V10_SCALE_SINGLE)
+#define QR_TEST_V10_ORIGIN_SINGLE ((LCD_WIDTH - QR_TEST_V10_PX_SINGLE) / 2)
+#define QR_TEST_V10_QUIET_SINGLE 6
+#define QR_TEST_V10_SCALE_MULTI 3
+#define QR_TEST_V10_PX_MULTI (QR_TEST_V10_MODULES * QR_TEST_V10_SCALE_MULTI)
+#define QR_TEST_V10_ORIGIN_X_MULTI ((LCD_WIDTH - QR_TEST_V10_PX_MULTI) / 2)
+#define QR_TEST_V10_ORIGIN_Y_MULTI ((QR_TEST_MULTI_CANVAS_H - QR_TEST_V10_PX_MULTI) / 2)
+#define QR_TEST_V14_MODULES 73
+#define QR_TEST_V14_SCALE 3
+#define QR_TEST_V14_PX (QR_TEST_V14_MODULES * QR_TEST_V14_SCALE)
+#define QR_TEST_V14_ORIGIN_SINGLE ((LCD_WIDTH - QR_TEST_V14_PX) / 2)
+#define QR_TEST_V14_MIN_QUIET_SINGLE 10
+#define QR_TEST_OVERSIZED_MODULES 230
+#define QR_TEST_ZERO_MODULES 0
+#define QR_TEST_NEG_MODULES (-5)
+#define QR_TEST_ZERO_PAGES 0u
+#define QR_TEST_RUN_MODULES 5
+#define QR_TEST_RUN_BYTES 4
+#define QR_TEST_RUN_SCALE ((LCD_WIDTH - (2 * QR_TEST_MIN_QUIET_PX)) / QR_TEST_RUN_MODULES)
+#define QR_TEST_RUN_PX (QR_TEST_RUN_MODULES * QR_TEST_RUN_SCALE)
+#define QR_TEST_RUN_ORIGIN ((LCD_WIDTH - QR_TEST_RUN_PX) / 2)
+#define QR_TEST_RUN_EXPECTED_DARK_RECTS 6u
+#define QR_TEST_RUN_EXPECTED_TOTAL_RECTS 7u
+#define QR_TEST_BITMAP_MAX_BYTES ((QR_TEST_V14_MODULES * QR_TEST_V14_MODULES + 7) / 8)
+#define QR_TEST_SMALL_MODULES 3
+#define QR_TEST_SMALL_BYTES 2
+#define QR_TEST_BITS_PER_BYTE 8
+#define QR_TEST_BYTE_SHIFT 3
+#define QR_TEST_BIT_MASK 7
+#define QR_TEST_IDX_ZERO 0
+#define QR_TEST_IDX_ONE 1
+#define QR_TEST_IDX_TWO 2
+#define QR_TEST_IDX_THREE 3
+#define QR_TEST_IDX_FOUR 4
+#define QR_TEST_IDX_FIVE 5
+#define QR_TEST_IDX_SIX 6
+#define QR_TEST_COUNT_ZERO 0
+#define QR_TEST_COUNT_ONE 1
+#define QR_TEST_COUNT_TWO 2
+#define QR_TEST_COUNT_THREE 3
+#define QR_TEST_COUNT_FOUR 4
+#define QR_TEST_COUNT_FIVE 5
+#define QR_TEST_COUNT_SIX 6
+#define QR_TEST_EXPECTED_CANVAS_RECTS_ONE 1u
+#define QR_TEST_RUN_LEN_ONE 1
+#define QR_TEST_RUN_LEN_TWO 2
+#define QR_TEST_RUN_LEN_THREE 3
+#define QR_TEST_RUN_LEN_FIVE 5
+#define QR_TEST_FOOTER_CHAR_COUNT 5
+#define QR_TEST_FOOTER_MOCK_CHAR_WIDTH 10
+#define QR_TEST_FOOTER_EXPECTED_X (LCD_CENTER_X - ((QR_TEST_FOOTER_CHAR_COUNT * QR_TEST_FOOTER_MOCK_CHAR_WIDTH) / 2))
+#define QR_TEST_MUTATION_BYTE 0x01u
+
+static void setQrTestModule(uint8_t* bitmap, int modules, int x, int y) {
+    int bitIdx = (y * modules) + x;
+    bitmap[bitIdx >> QR_TEST_BYTE_SHIFT] |= static_cast<uint8_t>(1u << (bitIdx & QR_TEST_BIT_MASK));
+}
+
+// Verifies single-page drawQRCode clears to pure white with no footer text and matches exact
+// integer scaling, centering, and quiet-zone geometry for V6 (41), V10 (57), and V14 (73).
+void test_drawQRCode_SinglePageGeometry(void) {
+    struct GeometryCase {
+        int modules;
+        int expectedScale;
+        int expectedOrigin;
+        int minQuiet;
+    };
+
+    const GeometryCase cases[] = {
+        { QR_TEST_V6_MODULES,  QR_TEST_V6_SCALE,         QR_TEST_V6_ORIGIN_SINGLE,  QR_TEST_V6_MIN_QUIET_SINGLE },
+        { QR_TEST_V10_MODULES, QR_TEST_V10_SCALE_SINGLE, QR_TEST_V10_ORIGIN_SINGLE, QR_TEST_V10_QUIET_SINGLE },
+        { QR_TEST_V14_MODULES, QR_TEST_V14_SCALE,        QR_TEST_V14_ORIGIN_SINGLE, QR_TEST_V14_MIN_QUIET_SINGLE }
+    };
+
+    for (const GeometryCase& testCase : cases) {
+        mockAdafruitPrintCalls.clear();
+        mockAdafruitFillRectCalls.clear();
+        mockAdafruitFillScreenCount = QR_TEST_COUNT_ZERO;
+
+        uint8_t bitmap[QR_TEST_BITMAP_MAX_BYTES];
+        memset(bitmap, QR_TEST_COUNT_ZERO, sizeof(bitmap));
+        setQrTestModule(bitmap, testCase.modules, QR_TEST_IDX_ZERO, QR_TEST_IDX_ZERO);
+        setQrTestModule(bitmap, testCase.modules, testCase.modules - QR_TEST_COUNT_ONE, testCase.modules - QR_TEST_COUNT_ONE);
+
+        textDisplayV2->drawQRCode(bitmap, testCase.modules);
+
+        TEST_ASSERT_EQUAL(QR_TEST_COUNT_ONE, mockAdafruitFillScreenCount);
+        TEST_ASSERT_EQUAL(QR_TEST_COUNT_ZERO, mockAdafruitPrintCalls.size());
+        TEST_ASSERT_EQUAL(QR_TEST_COUNT_THREE, mockAdafruitFillRectCalls.size());
+
+        // First fillRect originates from fillScreen(ST77XX_WHITE)
+        const MockAdafruitFillRectCall& bgRect = mockAdafruitFillRectCalls[QR_TEST_IDX_ZERO];
+        TEST_ASSERT_EQUAL_INT16(QR_TEST_COUNT_ZERO, bgRect.x);
+        TEST_ASSERT_EQUAL_INT16(QR_TEST_COUNT_ZERO, bgRect.y);
+        TEST_ASSERT_EQUAL_INT16(LCD_WIDTH, bgRect.w);
+        TEST_ASSERT_EQUAL_INT16(LCD_HEIGHT, bgRect.h);
+        TEST_ASSERT_EQUAL_UINT16(ST77XX_WHITE, bgRect.color);
+
+        const int expectedCornerOffset = (testCase.modules - QR_TEST_COUNT_ONE) * testCase.expectedScale;
+        const int expectedQrPx = testCase.modules * testCase.expectedScale;
+
+        const MockAdafruitFillRectCall& topLeft = mockAdafruitFillRectCalls[QR_TEST_IDX_ONE];
+        TEST_ASSERT_EQUAL_INT16(testCase.expectedOrigin, topLeft.x);
+        TEST_ASSERT_EQUAL_INT16(testCase.expectedOrigin, topLeft.y);
+        TEST_ASSERT_EQUAL_INT16(testCase.expectedScale, topLeft.w);
+        TEST_ASSERT_EQUAL_INT16(testCase.expectedScale, topLeft.h);
+        TEST_ASSERT_EQUAL_UINT16(ST77XX_BLACK, topLeft.color);
+
+        const MockAdafruitFillRectCall& bottomRight = mockAdafruitFillRectCalls[QR_TEST_IDX_TWO];
+        TEST_ASSERT_EQUAL_INT16(testCase.expectedOrigin + expectedCornerOffset, bottomRight.x);
+        TEST_ASSERT_EQUAL_INT16(testCase.expectedOrigin + expectedCornerOffset, bottomRight.y);
+        TEST_ASSERT_EQUAL_INT16(testCase.expectedScale, bottomRight.w);
+        TEST_ASSERT_EQUAL_INT16(testCase.expectedScale, bottomRight.h);
+        TEST_ASSERT_EQUAL_UINT16(ST77XX_BLACK, bottomRight.color);
+
+        TEST_ASSERT_GREATER_OR_EQUAL_INT(testCase.minQuiet, topLeft.x);
+        TEST_ASSERT_GREATER_OR_EQUAL_INT(testCase.minQuiet, LCD_WIDTH - (testCase.expectedOrigin + expectedQrPx));
+        TEST_ASSERT_GREATER_OR_EQUAL_INT(testCase.minQuiet, topLeft.y);
+        TEST_ASSERT_GREATER_OR_EQUAL_INT(testCase.minQuiet, LCD_HEIGHT - (testCase.expectedOrigin + expectedQrPx));
+    }
+}
+
+// Verifies consecutive dark modules on each row merge into single fillRect calls while
+// isolated modules stay 1-module wide, empty rows emit nothing, and rows never merge vertically.
+void test_drawQRCode_HorizontalRunMerging(void) {
+    uint8_t bitmap[QR_TEST_RUN_BYTES];
+    memset(bitmap, QR_TEST_COUNT_ZERO, sizeof(bitmap));
+
+    // Row 0: 11101 -> runs (0, len=3), (4, len=1)
+    setQrTestModule(bitmap, QR_TEST_RUN_MODULES, QR_TEST_IDX_ZERO, QR_TEST_IDX_ZERO);
+    setQrTestModule(bitmap, QR_TEST_RUN_MODULES, QR_TEST_IDX_ONE, QR_TEST_IDX_ZERO);
+    setQrTestModule(bitmap, QR_TEST_RUN_MODULES, QR_TEST_IDX_TWO, QR_TEST_IDX_ZERO);
+    setQrTestModule(bitmap, QR_TEST_RUN_MODULES, QR_TEST_IDX_FOUR, QR_TEST_IDX_ZERO);
+    // Row 1: 00000 -> no rects
+    // Row 2: 10110 -> runs (0, len=1), (2, len=2)
+    setQrTestModule(bitmap, QR_TEST_RUN_MODULES, QR_TEST_IDX_ZERO, QR_TEST_IDX_TWO);
+    setQrTestModule(bitmap, QR_TEST_RUN_MODULES, QR_TEST_IDX_TWO, QR_TEST_IDX_TWO);
+    setQrTestModule(bitmap, QR_TEST_RUN_MODULES, QR_TEST_IDX_THREE, QR_TEST_IDX_TWO);
+    // Row 3: 11111 -> run (0, len=5)
+    for (int col = QR_TEST_IDX_ZERO; col < QR_TEST_RUN_MODULES; col++) {
+        setQrTestModule(bitmap, QR_TEST_RUN_MODULES, col, QR_TEST_IDX_THREE);
+    }
+    // Row 4: 00001 -> run (4, len=1)
+    setQrTestModule(bitmap, QR_TEST_RUN_MODULES, QR_TEST_IDX_FOUR, QR_TEST_IDX_FOUR);
+
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_RUN_MODULES);
+
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ONE, mockAdafruitFillScreenCount);
+    TEST_ASSERT_EQUAL(QR_TEST_RUN_EXPECTED_TOTAL_RECTS, mockAdafruitFillRectCalls.size());
+
+    struct ExpectedRun {
+        int col;
+        int row;
+        int len;
+    };
+
+    const ExpectedRun expectedRuns[QR_TEST_RUN_EXPECTED_DARK_RECTS] = {
+        { QR_TEST_IDX_ZERO, QR_TEST_IDX_ZERO,  QR_TEST_RUN_LEN_THREE },
+        { QR_TEST_IDX_FOUR, QR_TEST_IDX_ZERO,  QR_TEST_RUN_LEN_ONE },
+        { QR_TEST_IDX_ZERO, QR_TEST_IDX_TWO,   QR_TEST_RUN_LEN_ONE },
+        { QR_TEST_IDX_TWO,  QR_TEST_IDX_TWO,   QR_TEST_RUN_LEN_TWO },
+        { QR_TEST_IDX_ZERO, QR_TEST_IDX_THREE, QR_TEST_RUN_LEN_FIVE },
+        { QR_TEST_IDX_FOUR, QR_TEST_IDX_FOUR,  QR_TEST_RUN_LEN_ONE }
+    };
+
+    for (size_t i = QR_TEST_IDX_ZERO; i < QR_TEST_RUN_EXPECTED_DARK_RECTS; i++) {
+        const MockAdafruitFillRectCall& rect = mockAdafruitFillRectCalls[i + QR_TEST_EXPECTED_CANVAS_RECTS_ONE];
+        TEST_ASSERT_EQUAL_INT16(QR_TEST_RUN_ORIGIN + (expectedRuns[i].col * QR_TEST_RUN_SCALE), rect.x);
+        TEST_ASSERT_EQUAL_INT16(QR_TEST_RUN_ORIGIN + (expectedRuns[i].row * QR_TEST_RUN_SCALE), rect.y);
+        TEST_ASSERT_EQUAL_INT16(expectedRuns[i].len * QR_TEST_RUN_SCALE, rect.w);
+        TEST_ASSERT_EQUAL_INT16(QR_TEST_RUN_SCALE, rect.h);
+        TEST_ASSERT_EQUAL_UINT16(ST77XX_BLACK, rect.color);
+    }
+}
+
+// Verifies calling drawQRCode with identical bitmap content and pagination metadata skips
+// fillScreen and fillRect redraws via FNV-1a state caching.
+void test_drawQRCode_CachingSkipsRedundantRedraw(void) {
+    uint8_t bitmap[QR_TEST_SMALL_BYTES] = { QR_TEST_MUTATION_BYTE, QR_TEST_COUNT_ZERO };
+
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+    const int fillScreensAfterFirst = mockAdafruitFillScreenCount;
+    const size_t fillRectsAfterFirst = mockAdafruitFillRectCalls.size();
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ONE, fillScreensAfterFirst);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_TWO, fillRectsAfterFirst);
+
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+    TEST_ASSERT_EQUAL(fillScreensAfterFirst, mockAdafruitFillScreenCount);
+    TEST_ASSERT_EQUAL(fillRectsAfterFirst, mockAdafruitFillRectCalls.size());
+}
+
+// Verifies cache invalidation on in-place bitmap mutation (same pointer), pageIndex change,
+// pageCount change, and MESSAGE <-> QR_CODE mode switching.
+void test_drawQRCode_CacheInvalidation(void) {
+    uint8_t bitmap[QR_TEST_SMALL_BYTES] = { QR_TEST_MUTATION_BYTE, QR_TEST_COUNT_ZERO };
+
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ONE, mockAdafruitFillScreenCount);
+
+    // Mutate same pointer in place -> FNV-1a hash must change and trigger redraw
+    setQrTestModule(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_IDX_TWO, QR_TEST_IDX_TWO);
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_TWO, mockAdafruitFillScreenCount);
+
+    // Change pageCount -> must redraw
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_MULTI_PAGE_FIRST_INDEX, QR_TEST_MULTI_PAGE_COUNT);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_THREE, mockAdafruitFillScreenCount);
+
+    // Change pageIndex -> must redraw
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_MULTI_PAGE_SECOND_INDEX, QR_TEST_MULTI_PAGE_COUNT);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_FOUR, mockAdafruitFillScreenCount);
+
+    // Change pageCount with same pageIndex -> must redraw
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_MULTI_PAGE_SECOND_INDEX, QR_TEST_MULTI_PAGE_COUNT_THREE);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_FIVE, mockAdafruitFillScreenCount);
+
+    // Mode switch QR_CODE -> MESSAGE -> QR_CODE forces redraw even with identical QR parameters
+    textDisplayV2->print("Switching");
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_SIX, mockAdafruitFillScreenCount);
+
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_MULTI_PAGE_SECOND_INDEX, QR_TEST_MULTI_PAGE_COUNT_THREE);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_SIX + QR_TEST_COUNT_ONE, mockAdafruitFillScreenCount);
+}
+
+// Verifies multi-page QR rendering reserves QR_PAGE_FOOTER_HEIGHT_PX when scaling and centering
+// (reducing V10 scale from 4 to 3) and prints centered "1 / 2" in ST77XX_BLACK with FreeSans9pt7b
+// strictly below the QR quiet zone.
+void test_drawQRCode_MultiPageFooterAndHeightAdjustment(void) {
+    uint8_t v6Bitmap[QR_TEST_BITMAP_MAX_BYTES];
+    memset(v6Bitmap, QR_TEST_COUNT_ZERO, sizeof(v6Bitmap));
+    setQrTestModule(v6Bitmap, QR_TEST_V6_MODULES, QR_TEST_IDX_ZERO, QR_TEST_IDX_ZERO);
+    setQrTestModule(v6Bitmap, QR_TEST_V6_MODULES, QR_TEST_V6_MODULES - QR_TEST_COUNT_ONE, QR_TEST_V6_MODULES - QR_TEST_COUNT_ONE);
+
+    textDisplayV2->drawQRCode(v6Bitmap, QR_TEST_V6_MODULES, QR_TEST_MULTI_PAGE_FIRST_INDEX, QR_TEST_MULTI_PAGE_COUNT);
+
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ONE, mockAdafruitFillScreenCount);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ONE, mockAdafruitPrintCalls.size());
+    const MockAdafruitPrintCall& footer = mockAdafruitPrintCalls[QR_TEST_IDX_ZERO];
+    TEST_ASSERT_EQUAL_STRING("1 / 2", footer.str.c_str());
+    TEST_ASSERT_EQUAL_UINT16(ST77XX_BLACK, footer.color);
+    TEST_ASSERT_TRUE(footer.font == &FreeSans9pt7b);
+    TEST_ASSERT_EQUAL_INT16(QR_TEST_FOOTER_EXPECTED_X, footer.x);
+    TEST_ASSERT_EQUAL_INT16(QR_TEST_FOOTER_BASELINE_Y, footer.y);
+
+    const MockAdafruitFillRectCall& v6TopLeft = mockAdafruitFillRectCalls[QR_TEST_IDX_ONE];
+    TEST_ASSERT_EQUAL_INT16(QR_TEST_V6_ORIGIN_SINGLE, v6TopLeft.x);
+    TEST_ASSERT_EQUAL_INT16(QR_TEST_V6_ORIGIN_Y_MULTI, v6TopLeft.y);
+    TEST_ASSERT_EQUAL_INT16(QR_TEST_V6_SCALE, v6TopLeft.w);
+    TEST_ASSERT_GREATER_OR_EQUAL_INT(QR_TEST_MIN_QUIET_PX, QR_TEST_MULTI_CANVAS_H - (QR_TEST_V6_ORIGIN_Y_MULTI + QR_TEST_V6_PX));
+
+    // V10 drops from scale 4 (single page) to scale 3 (multi-page) once the footer strip is reserved
+    mockAdafruitPrintCalls.clear();
+    mockAdafruitFillRectCalls.clear();
+    mockAdafruitFillScreenCount = QR_TEST_COUNT_ZERO;
+
+    uint8_t v10Bitmap[QR_TEST_BITMAP_MAX_BYTES];
+    memset(v10Bitmap, QR_TEST_COUNT_ZERO, sizeof(v10Bitmap));
+    setQrTestModule(v10Bitmap, QR_TEST_V10_MODULES, QR_TEST_IDX_ZERO, QR_TEST_IDX_ZERO);
+
+    textDisplayV2->drawQRCode(v10Bitmap, QR_TEST_V10_MODULES, QR_TEST_MULTI_PAGE_FIRST_INDEX, QR_TEST_MULTI_PAGE_COUNT);
+
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ONE, mockAdafruitFillScreenCount);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_TWO, mockAdafruitFillRectCalls.size());
+    const MockAdafruitFillRectCall& v10TopLeft = mockAdafruitFillRectCalls[QR_TEST_IDX_ONE];
+    TEST_ASSERT_EQUAL_INT16(QR_TEST_V10_ORIGIN_X_MULTI, v10TopLeft.x);
+    TEST_ASSERT_EQUAL_INT16(QR_TEST_V10_ORIGIN_Y_MULTI, v10TopLeft.y);
+    TEST_ASSERT_EQUAL_INT16(QR_TEST_V10_SCALE_MULTI, v10TopLeft.w);
+    TEST_ASSERT_EQUAL_INT16(QR_TEST_V10_SCALE_MULTI, v10TopLeft.h);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ONE, mockAdafruitPrintCalls.size());
+    TEST_ASSERT_EQUAL_STRING("1 / 2", mockAdafruitPrintCalls[QR_TEST_IDX_ZERO].str.c_str());
+}
+
+// Verifies nullptr bitmap, zero/negative module counts, zero pageCount, and oversized unscalable
+// matrices are safe no-ops that do not touch the display or disturb existing cached QR state.
+void test_drawQRCode_InvalidInputsAreNoOps(void) {
+    uint8_t bitmap[QR_TEST_SMALL_BYTES] = { QR_TEST_MUTATION_BYTE, QR_TEST_COUNT_ZERO };
+
+    // Establish valid cached QR state first
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+    mockAdafruitPrintCalls.clear();
+    mockAdafruitFillRectCalls.clear();
+    mockAdafruitFillScreenCount = QR_TEST_COUNT_ZERO;
+
+    textDisplayV2->drawQRCode(nullptr, QR_TEST_SMALL_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_ZERO_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_NEG_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_ZERO_PAGES);
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_OVERSIZED_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ZERO, mockAdafruitFillScreenCount);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ZERO, mockAdafruitFillRectCalls.size());
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ZERO, mockAdafruitPrintCalls.size());
+
+    // Original valid call should still hit the cache untouched
+    textDisplayV2->drawQRCode(bitmap, QR_TEST_SMALL_MODULES, QR_TEST_SINGLE_PAGE_INDEX, QR_TEST_SINGLE_PAGE_COUNT);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ZERO, mockAdafruitFillScreenCount);
+    TEST_ASSERT_EQUAL(QR_TEST_COUNT_ZERO, mockAdafruitFillRectCalls.size());
+}
+
 int main(int argc, char **argv) {
     UNITY_BEGIN();
     RUN_TEST(test_begin);
@@ -286,6 +606,12 @@ int main(int argc, char **argv) {
     RUN_TEST(test_printColorSelectionScreen);
     RUN_TEST(test_colorHSVtoRGB888_AllSextants);
     RUN_TEST(test_printColorSelectionScreen_caching);
+    RUN_TEST(test_drawQRCode_SinglePageGeometry);
+    RUN_TEST(test_drawQRCode_HorizontalRunMerging);
+    RUN_TEST(test_drawQRCode_CachingSkipsRedundantRedraw);
+    RUN_TEST(test_drawQRCode_CacheInvalidation);
+    RUN_TEST(test_drawQRCode_MultiPageFooterAndHeightAdjustment);
+    RUN_TEST(test_drawQRCode_InvalidInputsAreNoOps);
     UNITY_END();
     return 0;
 }

@@ -2,6 +2,8 @@
 #include <Arduino.h>
 
 Game::Game() : 
+    currentPhase(nullptr),
+    lastUpdateTime(0),
     controlPad(),
     scoreDisplay(10),        // csPin (Hardware SPI uses D11 for MOSI, D13 for SCK)
     grid(A0),                // NeoPixel Data Pin
@@ -9,8 +11,7 @@ Game::Game() :
     textDisplay(A4, A5, D7, D8), // cs, dc, res, blk
     memoryCard(9),           // SD Card CS Pin
     soundPlayer(),
-    currentPhase(nullptr),
-    lastUpdateTime(0)
+    reportEncoder()
 {
 }
 

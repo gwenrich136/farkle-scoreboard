@@ -112,6 +112,7 @@ public:
     // Game Lifecycle Management
     uint32_t getOrGenerateNextGameId();
     void setActiveGameId(uint32_t id);
+    uint32_t getActiveGameId() const { return _activeGameId; }
     void initializeGameDirectory(uint32_t id);
     void writeGameMetadata(uint32_t gameId, const GameState& state);
     void appendTurnRecord(uint64_t record);

@@ -222,9 +222,17 @@ The `TextDisplayV2` component is a high-performance UI manager for the **ST7789 
 -   **`void printColorSelectionScreen(const char* title, uint16_t hue)`**: Renders the `ColorSelectionPhase` screen. Displays `title` (`"Starting Color"` or `"Fine Tune Color"`) centered near the top in White (`FreeSans12pt7b`), the Hue in degrees (`0`–`359`) large and centered in the selected color (`FreeSans18pt7b`) with a small drawn degree circle (`drawCircle`) to the upper-right of the last digit (since `FreeSans18pt7b` is 7-bit ASCII), and the standard `0–255` Hex RGB string (e.g., `#FF7800`) centered underneath (`FreeSans12pt7b`) in the selected color. Always treats `hue` as a real HSV hue (not the `0xFFFF` white sentinel) and caches `(mode, title, hue)` to avoid redundant SPI redraws.
 -   **`void printHeadToHeadScreen(const char* p1Place, const char* p1Name, uint16_t p1Hue, const char* p2Place, const char* p2Name, uint16_t p2Hue)`**: Renders a split-screen "Leaderboard" or "Head-to-Head" display used during in-game phases. Displays the current player (P1) on the top half and the competitor/leader (P2) on the bottom half, including rank ordinal strings (e.g., "1st", "2nd") aligned to the left edge of the player names.
 -   **`void displayCharacterInput(const char* currentName, int activeIndex, uint16_t hue = 0xFFFF)`**: Renders an interactive screen for name input, with the active character highlighted in the provided `hue`.
+-   **`void drawQRCode(const uint8_t* packedBits, int modules, uint8_t pageIndex = 0, uint8_t pageCount = 1)`**: Renders a scannable QR code (`DisplayModeV2::QR_CODE`) from a row-major, LSB-first packed bitmap (`modules × modules`) onto a pure white (`0xFFFF`) `240×240` canvas with black (`0x0000`) modules.
 
 ### Key Logic & Behavior
 -   **Unified Color Identity**: By accepting `uint16_t` hue values, the LCD can match the text and UI elements to the specific hue assigned to the current player on the LED grid, directly mapping standard color values to RGB565.
+-   **QR Code Rendering (`DisplayModeV2::QR_CODE`)**:
+    -   Uses a row-major, LSB-first packed bitmap (`bitIdx = y * modules + x`, dark when `((packedBits[bitIdx >> 3] >> (bitIdx & 7)) & 1) != 0`). Invalid inputs (`packedBits == nullptr`, `modules <= 0`, `pageCount == 0`, or unscalable `scale < 1`) are safe no-ops that leave display output and cache untouched.
+    -   Enforces a minimum quiet zone of `QR_MIN_QUIET_PX` (`6` px) on all sides around the centered QR matrix, using integer module scaling (`scale = min(availW, availH) / modules`) to prevent aliasing:
+        -   **Single-page (`pageCount == 1`):** V6 (`41`) → scale `5` (`205` px, quiet `17` px); V10 (`57`) → scale `4` (`228` px, quiet `6` px); V14 (`73`) → scale `3` (`219` px, quiet `10` px).
+        -   **Multi-page (`pageCount > 1`):** reserves `QR_PAGE_FOOTER_HEIGHT_PX` (`18` px) along the bottom edge (`canvasH = 222`, `availH = 210`) — V6 → scale `5` (`205` px, `originY = 8`); V10 → scale `3` (`171` px, `originY = 25`); V14 → scale `2` (`146` px, `originY = 38`). Renders centered `"%u / %u"` (`pageIndex + 1`, `pageCount`) in `ST77XX_BLACK` with `&FreeSans9pt7b` at baseline `LCD_HEIGHT - QR_FOOTER_BASELINE_OFFSET_PX` (`236`).
+    -   Merges consecutive black modules within each row into single horizontal `fillRect(..., ST77XX_BLACK)` calls to minimize SPI transactions.
+    -   Uses **FNV-1a** 32-bit hashing (`FNV1A_OFFSET_BASIS = 2166136261u`, `FNV1A_PRIME = 16777619u`) over `(modules * modules + 7) / 8` bytes combined with `(modules, pageIndex, pageCount)` in state caching so redundant redraws are skipped without storing a full bitmap copy in RAM.
 -   **Hardware SPI Bus**: Uses the Uno R4's hardware SPI (D11/D13) for zero-latency UI updates. It shares this bus with the `ScoreDisplay` (MAX7219) but uses a dedicated **CS (A4)** pin.
 -   **Control Pins**:
     -   **CS (A4)**: Chip Select.
@@ -232,7 +240,7 @@ The `TextDisplayV2` component is a high-performance UI manager for the **ST7789 
     -   **RES (D7)**: Hardware Reset.
     -   **BLK (D8)**: Backlight Control (automatically set to 100% in `begin()`).
 - **Resolution (240x240)**: Layouts are optimized for the high-resolution square format.
-- **Color Defaults**: To ensure compatibility during migration, text defaults to **White (0xFFFF)** on a **Black (0x0000)** background.
+- **Color Defaults**: To ensure compatibility during migration, text defaults to **White (0xFFFF)** on a **Black (0x0000)** background (except `DisplayModeV2::QR_CODE`, which uses pure **Black (0x0000)** modules on a pure **White (0xFFFF)** canvas for phone camera contrast).
 - **State Caching**: The component caches the last rendered content to skip redundant SPI updates.
 
 ---
@@ -266,11 +274,15 @@ The `MemoryCard` strictly owns the "cursor" (`currentIndex`) during the `PlayerS
     - Rewrites `players.csv` from scratch with the retained players, keeping them in sorted order (descending by frequency).
 
 #### Game Session Management
-- **`struct UndoResult { uint8_t playerIndex; int score; uint8_t farkles; }`**: Data returned when a turn is reverted.
-- **`uint32_t startNewGame(int targetScore, const std::vector<Player>& players)`**: Creates a new ID-based folder in `/partial/`, writes the `meta.jsn` (with `"completed": false`), and creates `sys/curr_id.txt`. Returns the new Game ID.
-- **`void logTurn(uint8_t playerIndex, int score, uint8_t farkleCount, bool finalRound, bool penalty)`**: Appends a 32-bit packed record to the `journal.bin` of the active game.
-- **`UndoResult undoLastTurn()`**: Reverts the last record in `journal.bin` and returns the player's previous state (via "Scan Back" logic).
-- **`void finalizeGame(const GameState& state)`**: Archives the completed game using a copy-mark-delete flow: copies `journal.bin` to `/archive/[ID]/`, rewrites `meta.jsn` into `/archive/[ID]/` with `"completed": true`, deletes the `/partial/[ID]/` directory, and clears `sys/curr_id.txt`.
+- **`struct UndoResult { bool success; uint8_t playerIndex; int previousScore; uint8_t previousFarkleCount; }`**: Data returned when a turn is reverted (`success == false` if the journal is empty).
+- **`uint32_t getOrGenerateNextGameId()`**: Allocates or recovers the next unique Game ID.
+- **`void setActiveGameId(uint32_t id)`**: Sets the active game ID tracked in memory.
+- **`uint32_t getActiveGameId() const`**: Returns the currently active game ID (`0` when no game is active, e.g., after `finalizeGame()` or `clearActiveGame()`). Used by `PostGamePhase_V1` strictly before `finalizeGame()` to retain the archived game ID for QR encoding.
+- **`void initializeGameDirectory(uint32_t id)`**: Creates `/partial/<id>/` for a new game session.
+- **`void writeGameMetadata(uint32_t gameId, const GameState& state)`**: Writes `meta.jsn` with `"completed": false`.
+- **`void appendTurnRecord(uint64_t record)`**: Appends a 64-bit packed `TurnRecord` (`TURN_RECORD_SIZE == 8` bytes, `journal.bin` v2; see `design/GAME_REPORT_AND_UPLOAD.md` §3) to the active game's `journal.bin`, including `lostAtRisk` in bits `32–47` and explicitly zeroed reserved regions (`28–31`, `48–63`).
+- **`UndoResult undoLastTurn()`**: Reverts the last 8-byte record in `journal.bin` and returns the player's previous state (via "Scan Back" logic).
+- **`void finalizeGame(const GameState& state)`**: Archives the completed game using a copy-mark-delete flow: copies 64-bit `journal.bin` to `/archive/[ID]/`, rewrites `meta.jsn` into `/archive/[ID]/` with `"completed": true`, deletes the `/partial/[ID]/` directory, clears `sys/curr_id.txt`, and zeroes `_activeGameId`.
 
 #### Recovery & Preview
 - **`std::vector<uint32_t> getPartialGameIds()`**: Returns a list of IDs currently in the `/partial/` directory.
@@ -281,7 +293,7 @@ The `MemoryCard` strictly owns the "cursor" (`currentIndex`) during the `PlayerS
 - **`bool saveSettings(const Settings& settings)`**: Checks `_sdAvailable` and `SD.mkdir("/sys")`, writes and verifies serialized JSON via a temp file (`/sys/settings.tmp`), then replaces `/sys/settings.jsn` so a failed open/write never wipes an existing valid file. Returns `true` on success.
 
 ### Key Logic & Behavior
-- **32-Bit Journaling**: Uses a fixed-width binary format for turn logs. This is more compact than CSV and allows for deterministic "Undo" and "Recovery" by jumping to specific offsets in the file.
+- **64-Bit Journaling (`journal.bin` v2)**: Uses a fixed-width 8-byte binary `TurnRecord` format (`sizeof(uint64_t)`) for turn logs, keeping the lower 32 bits compatible with v1 and storing `lostAtRisk` in byte-aligned bits `32–47`. This enables compact storage, deterministic "Undo"/"Recovery" by jumping to fixed record offsets, torn-write truncation to 8-byte boundaries, and full unbanked-loss reporting for QR game exports.
 - **Fixed Memory Allocation & String Ownership**: To ensure the UI remains responsive during scrolling, global player names and metadata are loaded into a fixed-size RAM buffer at boot. The `MemoryCard` strictly owns these strings during the pre-game phases. Once selection is complete, the `Game` must copy the selected names into its own storage, as the `MemoryCard`'s RAM buffer will be wiped when the main game starts to conserve memory.
 - **Self-Sorting Roster**: Players are automatically sorted by play frequency (highest first) when loaded from `players.csv`, reducing the amount of scrolling needed for common players.
 - **Stateful Internal Cursor**: The `MemoryCard` maintains the active `currentIndex` (rather than accepting indices as arguments from the Game state machine). This encapsulates boundary logic, skipping, and out-of-bounds `""` signaling entirely within the component.
@@ -311,3 +323,40 @@ The `SoundPlayer` component provides a fire-and-forget interface for triggering 
 -   **Volume:** Configured via `setVolume(initialVolume)` during `begin()` (default `19`, corresponding to setting level `7`/`11`). The DFPlayer supports volume levels 0–30.
 -   **Startup Delay:** The DFPlayer module requires approximately 200ms after power-on before it can accept commands. The `begin()` method should account for this with a brief delay or retry logic.
 -   **File Numbering Convention:** Each `SoundEffect` enum value directly equals its 4-digit MP3 file number on the SD card (e.g., `SFX_BANKING = 4` → `0004.mp3`, `SFX_STARTUP = 100` → `0100.mp3`). `SFX_NONE = 0` is the sentinel (no playback).
+
+---
+
+## 9. GameReportEncoder
+
+### Purpose
+The `GameReportEncoder` component encodes a completed Farkle game (`meta.jsn` + 64-bit `journal.bin`) into the compact `v1` binary payload defined in `design/GAME_REPORT_AND_UPLOAD.md` §4, formats it into a mixed-mode QR URL fragment (`#G1:` single-page or `#P1:` paginated), and generates a scannable QR bitmap matrix ready for `TextDisplayV2::drawQRCode()`.
+
+### Architecture & Configuration
+-   **Location:** `src/farkle/lib/components/GameReportEncoder/` (`GameReportEncoder.h`, `GameReportEncoder.cpp`, plus vendored official MIT Nayuki zero-`malloc` C QR generator files: `qrcodegen.h` and `qrcodegen.c`).
+-   **Hardware-Agnostic & Zero Dynamic Allocation:** Runs identically on Uno R4 hardware and native unit tests with **no** `malloc`/`calloc`/`realloc`/`free`/`new`/`delete`/`std::vector`/`std::string`. All payload, scratch, JSON pool, and QR matrix buffers are fixed-size static/member arrays (safe within the Uno R4's `32 KB` SRAM).
+-   **Key Compile-Time Macros & Structs:**
+    -   **`QR_REPORT_BASE_URL`**: URL prefix emitted in Byte mode before the uppercase fragment tag and Base32 payload. Currently set to the initial GitHub Pages URL `"https://gwenrich136.github.io/farkle-scoreboard/#"` (must end with `/#`; 1-line swap when moving to a short custom domain). Note: a ~49-char Byte-mode prefix reduces single-QR capacity compared to a shorter custom domain, so larger games paginate sooner.
+    -   **`QR_MAX_VERSION`** (`14`): Maximum QR version (`73×73` modules, ECC-L) allowed on a single page before splitting the raw payload into multiple `#P1:` chunks.
+    -   **`MAX_QR_PAYLOAD_BYTES`** (`1024`): Fixed upper bound for the encoded `v1` binary payload buffer (including header, names, `turnCount`, packed turn stream, and trailing `CRC-8/SMBUS`).
+    -   **`QR_REPORT_MAX_PLAYERS`** (`8`), **`QR_REPORT_MAX_NAME_LEN`** (`12`): Roster and UTF-8 name bounds.
+    -   **`QR_ENCODER_JSON_POOL_BYTES`**: Static `FixedJsonAllocator` pool backing `ArduinoJson` v7 parsing (`2048` B on 32-bit MCUs, `8192` B on 64-bit host tests to match `ARDUINOJSON_POOL_CAPACITY`).
+    -   **`ReportPlayerMeta { char name[13]; uint16_t hue; }`** & **`ReportGameMeta { int targetScore; uint8_t playerCount; ReportPlayerMeta players[8]; }`**: In-memory metadata structs accepted by `encodeFromBuffers()`.
+
+### API Design
+-   **`void reset()`**: Clears encoded payload, pagination state, and generated QR matrix.
+-   **`bool encodeFromBuffers(const ReportGameMeta& meta, const uint64_t* records, size_t recordCount)`**: Encodes an in-memory game descriptor and array of 64-bit `TurnRecord` entries into the internal payload buffer, appends `CRC-8/SMBUS`, computes `CRC-16/CCITT`, and determines page count via fast `Mask_0` version checking.
+-   **`bool encodeArchivedGame(uint32_t gameId)`**: Streams `/archive/%08lu/meta.jsn` (via `FixedJsonAllocator`) and 8-byte `/archive/%08lu/journal.bin` (via `TurnRecord::unpack*`) from `MemoryCard` with zero heap allocation.
+-   **`uint8_t getPageCount() const`**: Returns the number of QR pages required (`1` for `#G1:`, `>= 2` for `#P1:`) under `QR_MAX_VERSION`.
+-   **`bool generateQRMatrix(uint8_t pageIndex)`**: Formats the `#G1:` or `#P1:<TAG4>-<PAGE>-<TOTAL>:` URL for `pageIndex`, encodes it using mixed-mode (Byte prefix + Alphanumeric payload) ECC-L Nayuki `qrcodegen` (`Mask_AUTO` final render). Clears the matrix and returns `false` on out-of-range `pageIndex`.
+-   **`const uint8_t* getQRMatrix() const`**: Returns a zero-copy pointer (`_qrBuf + 1`) to the packed row-major LSB-first bitmap produced by the last successful `generateQRMatrix()` call (or `nullptr` if invalid/not yet generated).
+-   **`int getQRSize() const`**: Returns the side length in modules (`modules`) of the last generated QR matrix (`0` if invalid).
+-   **`getPayload()`, `getPayloadLength()`, `getCrc16Tag()`**: Read-only accessors for the raw encoded `v1` payload buffer, byte length, and 16-bit pagination tag.
+-   **Static Helpers:** `computeCrc8Smbus(data, len)`, `computeCrc16Ccitt(data, len)`, `encodeBase32(src, srcLen, dst, dstCap)`, and `formatPageSuffix(payload, payloadLen, pageIndex, pageCount, chunkSize, crc16Tag, dst, dstCap)`.
+
+### Wire Format Summary (`v1`)
+For the complete byte-level specification and bit-packed prefix table, see `design/GAME_REPORT_AND_UPLOAD.md` §4:
+-   **Header (byte-aligned):** `formatVersion` (`0x01`), `flags` (bit `0` = `hasLostAtRisk`), `targetScoreUnits` (`targetScore / 1000`, clamped `[1, 255]`), `playerCount`, `firstPlayerHue` (`uint16` BE), per-player `(nameLen, UTF-8 name)` entries, and `turnCount` (`uint16` BE).
+-   **Turn Stream (MSB-first bit-packed):** Variable-length prefix-free codes over `u = points / 50` covering Instant Farkle (`00`), Greedy Farkle (`010`), Mega Bust Farkle (`011`), Standard Bank (`10`), Big Bank (`110`), and Monster Bank (`111`), zero-padded to the final byte boundary (no extra padding byte when already byte-aligned).
+-   **Trailer:** Trailing `CRC-8/SMBUS` byte (poly `0x07`, init `0x00`) computed over all preceding payload bytes.
+-   **URL Fragments:** Single-page games use `<QR_REPORT_BASE_URL>G1:<BASE32>`. Multi-page games split the raw binary payload into equal chunks tagged with uppercase 4-hex `CRC-16/CCITT-FALSE` (`<QR_REPORT_BASE_URL>P1:<TAG4>-<PAGE>-<TOTAL>:<BASE32_CHUNK>`).
+
